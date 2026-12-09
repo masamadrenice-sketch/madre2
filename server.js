@@ -1,5 +1,5 @@
 /* ============================================================================
-   MADRÉ — Calendrier des cuissons & réservations de pains
+   MADRE — Calendrier des cuissons & réservations de pains
    Serveur complet en un seul fichier (Node.js pur, aucune dépendance).
    Stockage : fichier JSON (data.json), créé automatiquement.
    Mot de passe boulanger : variable d'environnement ADMIN_PASSWORD
@@ -13,27 +13,23 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "madre2026";
 const DATA_FILE = path.join(__dirname, "data.json");
-const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const JOURS = ["Mardi", "Jeudi", "Samedi"];
 
 /* ---------- Données initiales ---------- */
 const PAINS = [
-  { id: "p1", nom: "Pain de campagne", desc: "Farine T80, levain naturel", icone: "🍞" },
-  { id: "p2", nom: "Baguette tradition", desc: "Croûte croustillante", icone: "🥖" },
-  { id: "p3", nom: "Pain aux céréales", desc: "Sept graines", icone: "🌾" },
-  { id: "p4", nom: "Fougasse", desc: "Huile d'olive et herbes", icone: "🥐" },
-  { id: "p5", nom: "Pain au levain", desc: "Fermentation 24 h", icone: "🥯" },
-  { id: "p6", nom: "Brioche", desc: "Beurre et œufs", icone: "🥮" },
+  { id: "p1", nom: "Pain de campagne", desc: "Farine T80, levain naturel" },
+  { id: "p2", nom: "Baguette tradition", desc: "Croûte croustillante" },
+  { id: "p3", nom: "Pain aux céréales", desc: "Sept graines" },
+  { id: "p4", nom: "Fougasse", desc: "Huile d'olive et herbes" },
+  { id: "p5", nom: "Pain au levain", desc: "Fermentation 24 h" },
+  { id: "p6", nom: "Brioche", desc: "Beurre et œufs" },
 ];
 
 function programmeInitial() {
   return {
-    Lundi: [{ painId: "p1", heure: "07:00", capacite: 20 }],
     Mardi: [{ painId: "p2", heure: "07:00", capacite: 30 }],
-    Mercredi: [{ painId: "p3", heure: "07:00", capacite: 15 }],
     Jeudi: [{ painId: "p2", heure: "07:00", capacite: 30 }],
-    Vendredi: [{ painId: "p1", heure: "07:00", capacite: 20 }],
     Samedi: [{ painId: "p2", heure: "07:00", capacite: 40 }],
-    Dimanche: [],
   };
 }
 
@@ -123,7 +119,7 @@ const server = http.createServer(async (req, res) => {
     const auth = req.headers.authorization || "";
     const attendu = "Basic " + Buffer.from("madre:" + ADMIN_PASSWORD).toString("base64");
     if (auth !== attendu) {
-      res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Madré"' });
+      res.writeHead(401, { "WWW-Authenticate": 'Basic realm="MADRE"' });
       return res.end("Accès boulangerie");
     }
     if (req.method === "GET" && url.pathname === "/api/admin/etat") {
@@ -173,6 +169,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   /* --- Interface web --- */
+  if (req.method === "GET" && url.pathname === "/admin") {
+    return envoyer(res, 200, fs.readFileSync(path.join(__dirname, "public", "admin.html"), "utf8"), "text/html; charset=utf-8");
+  }
+
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     return envoyer(res, 200, fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8"), "text/html; charset=utf-8");
   }
@@ -180,7 +180,7 @@ const server = http.createServer(async (req, res) => {
   envoyer(res, 404, "Introuvable", "text/plain");
 });
 
-server.listen(PORT, () => console.log(`Madré en ligne sur le port ${PORT}`));
+server.listen(PORT, () => console.log(`MADRE en ligne sur le port ${PORT}`));
 
 /* ============================================================================
    DÉPLOIEMENT
