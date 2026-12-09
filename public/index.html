@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Madré — Réservez vos pains</title>
+<title>MADRE — Réservez vos pains</title>
 <style>
   :root {
     --beige: #efece6;
@@ -15,9 +15,10 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #ffffff; color: #3a2f24; font-family: Georgia, 'Times New Roman', serif; min-height: 100vh; }
-  header { background: #ffffff; color: var(--marron); padding: 22px 20px; text-align: center; }
+  header { background: #ffffff; color: var(--marron); padding: 22px 20px; text-align: center; position: relative; }
   header h1 { font-size: 1.8rem; letter-spacing: 1px; }
   header p { opacity: 0.85; font-size: 0.95rem; margin-top: 4px; }
+  .connexion { position: absolute; top: 16px; right: 16px; background: none; border: 1px solid var(--marron-clair); color: var(--marron); border-radius: 18px; padding: 7px 16px; font-family: inherit; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
   main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 60px; }
   h2 { color: var(--marron); margin: 22px 0 10px; }
   .sous-titre { opacity: 0.75; font-size: 0.9rem; margin-bottom: 16px; }
@@ -56,7 +57,8 @@
 </head>
 <body>
 <header>
-  <h1>🍞 MADRE - Slow Food Studio</h1>
+  <a class="connexion" href="/admin">Connexion</a>
+  <h1>MADRE - Slow Food Studio</h1>
   <p>Réservez vos pains pour la semaine — sans paiement, ils seront mis de côté pour vous</p>
 </header>
 <main>
@@ -84,7 +86,7 @@
     <ul id="mesRes" style="list-style:none;margin-top:12px;"></ul>
   </div>
 </main>
-<footer>Madré — pains au levain, réservation gratuite, retrait à la boulangerie.</footer>
+<footer>MADRE — pains au levain, réservation gratuite, retrait à la boulangerie.</footer>
 
 <script>
 let donnees = null;
@@ -114,7 +116,7 @@ function afficherGrille() {
         const b = document.createElement("button");
         b.className = "pain";
         b.disabled = c.restants === 0;
-        b.innerHTML = `<span style="font-size:1.3rem">${p.icone}</span> <b>${p.nom}</b>
+        b.innerHTML = `<b>${p.nom}</b>
           <small>${c.heure} · ${p.desc}</small>
           <span class="reste ${c.restants === 0 ? "epuise" : ""}">${c.restants === 0 ? "Complet" : c.restants + " disponibles"}</span>`;
         b.onclick = () => toggle(jour, i);
@@ -143,7 +145,7 @@ function majPanier() {
       const c = donnees.programme[item.jour][item.creneauIdx];
       const p = painInfo(c.painId);
       const li = document.createElement("li");
-      li.innerHTML = `<span>${p.icone} <b>${p.nom}</b> — ${item.jour} à ${c.heure}</span>
+      li.innerHTML = `<span><b>${p.nom}</b> — ${item.jour} à ${c.heure}</span>
         <span class="qte">
           <button data-a="moins">−</button> <b>${item.qte}</b> <button data-a="plus">+</button>
           <button data-a="retirer" style="border:none;color:#a33327">✕</button>
@@ -171,10 +173,10 @@ $("valider").onclick = async () => {
   if (!reponse.ok) { $("erreur").textContent = resultat.erreur || "Erreur"; await charger(); return; }
   const items = resultat.reservations.map((r) => {
     const c = donnees.programme[r.jour][r.creneauIdx];
-    return `<li style="border:none">${painInfo(r.painId).icone} <b>${painInfo(r.painId).nom}</b> × ${r.qte} — ${r.jour} à ${c.heure}</li>`;
+    return `<li style="border:none"><b>${painInfo(r.painId).nom}</b> × ${r.qte} — ${r.jour} à ${c.heure}</li>`;
   }).join("");
   $("confirmation").innerHTML = `<div class="confirmation">
-    <h2>✅ Réservation confirmée, merci ${resultat.reservations[0].nom} !</h2>
+    <h2>Réservation confirmée, merci ${resultat.reservations[0].nom} !</h2>
     <p>Vos pains seront mis de côté. Présentez-vous à l'heure de cuisson indiquée.</p>
     <ul style="list-style:none;padding:0;margin:10px 0">${items}</ul></div>`;
   window.scrollTo({ top: 0, behavior: "smooth" });
