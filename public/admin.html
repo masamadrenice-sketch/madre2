@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MADRE — Gestion du planning</title>
+<style>
+  :root {
+    --beige: #efece6;
+    --beige-fonce: #e6e2da;
+    --marron: #4e3520;
+    --marron-clair: #7a5c40;
+    --carte: #fffdf7;
+    --bordure: #e0d3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ffffff; color: #3a2f24; font-family: Georgia, 'Times New Roman', serif; min-height: 100vh; }
+  header { background: #ffffff; color: var(--marron); padding: 22px 20px; text-align: center; border-bottom: 1px solid var(--bordure); }
+  header h1 { font-size: 1.6rem; letter-spacing: 1px; }
+  header p { opacity: 0.85; font-size: 0.9rem; margin-top: 4px; }
+  main { max-width: 900px; margin: 0 auto; padding: 22px 16px 60px; }
+  h2 { color: var(--marron); margin: 22px 0 10px; }
+  .sous-titre { opacity: 0.75; font-size: 0.9rem; margin-bottom: 16px; }
+
+  .login { max-width: 380px; margin: 40px auto; background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 28px; text-align: center; }
+  .login input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--bordure); font-size: 1rem; font-family: inherit; margin-bottom: 12px; }
+  .btn { display: inline-block; background: var(--marron); color: #fff; border: none; border-radius: 22px; padding: 12px 26px;
+         font-size: 1rem; font-family: inherit; cursor: pointer; }
+  .btn.small { padding: 7px 14px; font-size: 0.85rem; }
+  .btn.ro { background: none; border: 1px solid #a33327; color: #a33327; }
+  .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
+
+  .jour { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .jour h3 { color: var(--marron); font-size: 1.05rem; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 2px solid var(--beige-fonce); }
+  .creneau { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordure); }
+  .creneau .infos b { color: var(--marron); }
+  .creneau .infos small { display: block; opacity: 0.7; }
+  .creneau input { width: 64px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bordure); font-family: inherit; }
+  .vide { font-style: italic; opacity: 0.55; font-size: 0.85rem; }
+
+  form.ajout { background: var(--beige-fonce); border-radius: 12px; padding: 16px; margin-top: 26px; }
+  form.ajout .ligne { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  form.ajout select, form.ajout input { padding: 10px; border-radius: 10px; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.95rem; }
+  form.ajout label { font-size: 0.85rem; display: block; margin-bottom: 4px; color: var(--marron); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bordure); font-size: 0.92rem; }
+  th { color: var(--marron); }
+  .badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 12px; background: var(--beige-fonce); color: var(--marron); }
+  .badge.retiree { background: #e4ead9; color: #3d5a2f; }
+  .badge.annulee { background: #fbeaea; color: #a33327; }
+  .haut { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MADRE — Gestion du planning</h1>
+  <p>Ajoutez vos cuissons et suivez les réservations</p>
+</header>
+<main>
+  <div id="login" class="login" hidden>
+    <h2 style="margin-top:0">Connexion boulangerie</h2>
+    <p class="sous-titre">Entrez votre mot de passe pour gérer le planning.</p>
+    <input id="mdp" type="password" placeholder="Mot de passe">
+    <button id="btnLogin" class="btn">Se connecter</button>
+    <div id="errLogin"></div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="haut">
+      <h2 style="margin:10px 0">Planning de la semaine</h2>
+      <button id="logout" class="btn small ro">Quitter</button>
+    </div>
+
+    <div id="jours"></div>
+
+    <form class="ajout" id="formAjout">
+      <h3 style="color:var(--marron);margin-bottom:10px">Ajouter une cuisson</h3>
+      <div class="ligne">
+        <div><label>Jour</label><select id="aJour"></select></div>
+        <div><label>Pain</label><select id="aPain"></select></div>
+        <div><label>Heure</label><input id="aHeure" type="time" value="07:00"></div>
+        <div><label>Quantité</label><input id="aCap" type="number" min="1" value="20" style="width:80px"></div>
+        <button type="submit" class="btn small">Ajouter</button>
+      </div>
+    </form>
+
+    <h2>Réservations</h2>
+    <table id="tbl">
+      <thead><tr><th>Nom</th><th>Pain</th><th>Jour</th><th>Qté</th><th>Statut</th><th></th></tr></thead>
+      <tbody id="resBody"></tbody>
+    </table>
+
+    <h2>Semaine terminée ?</h2>
+    <p class="sous-titre">Passer à une nouvelle semaine efface toutes les réservations et garde votre planning de cuissons.</p>
+    <button id="newWeek" class="btn ro">Démarrer une nouvelle semaine</button>
+  </div>
+</main>
+
+<script>
+let donnees = null;
+let auth = "";
+const $ = (id) => document.getElementById(id);
+
+function headers() { return { "Content-Type": "application/json", "Authorization": auth }; }
+
+async function api(url, body) {
+  const r = await fetch(url, body
+    ? { method: "POST", headers: headers(), body: JSON.stringify(body) }
+    : { headers: headers() });
+  if (r.status === 401) { montrerLogin(); throw new Error("Mot de passe incorrect"); }
+  return r.json();
+}
+
+function montrerLogin() {
+  sessionStorage.removeItem("madre_auth");
+  $("login").hidden = false; $("app").hidden = true;
+}
+
+function montrerApp() {
+  $("login").hidden = true; $("app").hidden = false;
+  charger();
+}
+
+$("btnLogin").onclick = async () => {
+  const mdp = $("mdp").value;
+  if (!mdp) return;
+  auth = "Basic " + btoa("madre:" + mdp);
+  try {
+    await api("/api/admin/etat");
+    sessionStorage.setItem("madre_auth", auth);
+    montrerApp();
+  } catch (e) {
+    $("errLogin").innerHTML = '<div class="erreur">Mot de passe incorrect.</div>';
+  }
+};
+$("mdp").onkeydown = (e) => { if (e.key === "Enter") $("btnLogin").click(); };
+
+$("logout").onclick = () => montrerLogin();
+
+function painNom(id) { const p = donnees.pains.find((x) => x.id === id); return p ? p.nom : id; }
+
+async function charger() {
+  donnees = await api("/api/admin/etat");
+  remplirSelects();
+  afficherJours();
+  afficherRes();
+}
+
+function remplirSelects() {
+  if (!$("aJour").options.length) {
+    donnees.jours.forEach((j) => $("aJour").add(new Option(j, j)));
+    donnees.pains.forEach((p) => $("aPain").add(new Option(p.nom, p.id)));
+  }
+}
+
+function afficherJours() {
+  const c = $("jours");
+  c.innerHTML = "";
+  for (const jour of donnees.jours) {
+    const col = document.createElement("div");
+    col.className = "jour";
+    let html = `<h3>${jour}</h3>`;
+    const creneaux = donnees.programme[jour] || [];
+    if (!creneaux.length) html += `<p class="vide">Aucune cuisson programmée</p>`;
+    creneaux.forEach((cr, i) => {
+      html += `<div class="creneau">
+        <span class="infos"><b>${painNom(cr.painId)}</b> — ${cr.heure}
+          <small>${cr.reserves} réservés sur ${cr.capacite} (${cr.restants} restants)</small></span>
+        <span>
+          <input type="number" min="1" value="${cr.capacite}" data-j="${jour}" data-i="${i}">
+          <button class="btn small" data-maj="${jour}|${i}">Mettre à jour</button>
+          <button class="btn small ro" data-suppr="${jour}|${i}">Supprimer</button>
+        </span></div>`;
+    });
+    col.innerHTML = html;
+    c.appendChild(col);
+  }
+  c.querySelectorAll("[data-maj]").forEach((b) => b.onclick = async () => {
+    const [jour, i] = b.dataset.maj.split("|");
+    const capacite = Number(c.querySelector(`input[data-j="${jour}"][data-i="${i}"]`).value);
+    await api("/api/admin/creneau-maj", { jour, creneauIdx: Number(i), capacite });
+    charger();
+  });
+  c.querySelectorAll("[data-suppr]").forEach((b) => b.onclick = async () => {
+    const [jour, i] = b.dataset.suppr.split("|");
+    await api("/api/admin/creneau-suppr", { jour, creneauIdx: Number(i) });
+    charger();
+  });
+}
+
+function afficherRes() {
+  const t = $("resBody");
+  t.innerHTML = "";
+  if (!donnees.reservations.length) {
+    t.innerHTML = `<tr><td colspan="6" class="vide">Aucune réservation pour l'instant</td></tr>`;
+    return;
+  }
+  const style = { confirmee: "Confirmée", retiree: "Retirée", annulee: "Annulée" };
+  for (const r of [...donnees.reservations].reverse()) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${r.nom}</b>${r.contact ? `<br><small>${r.contact}</small>` : ""}</td>
+      <td>${painNom(r.painId)}</td><td>${r.jour}</td><td>${r.qte}</td>
+      <td><span class="badge ${r.statut}">${style[r.statut] || r.statut}</span></td>
+      <td>${r.statut === "confirmee" ? `<button class="btn small" data-retiree="${r.id}">Marquer retirée</button>
+        <button class="btn small ro" data-annulee="${r.id}">Annuler</button>` : ""}</td>`;
+    t.appendChild(tr);
+  }
+  t.querySelectorAll("[data-retiree]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/reservation-statut", { id: b.dataset.retiree, statut: "retiree" });
+    charger();
+  });
+  t.querySelectorAll("[data-annulee]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/reservation-statut", { id: b.dataset.annulee, statut: "annulee" });
+    charger();
+  });
+}
+
+$("formAjout").onsubmit = async (e) => {
+  e.preventDefault();
+  await api("/api/admin/creneau", {
+    jour: $("aJour").value, painId: $("aPain").value,
+    heure: $("aHeure").value, capacite: Number($("aCap").value),
+  });
+  charger();
+};
+
+$("newWeek").onclick = async () => {
+  if (!confirm("Démarrer une nouvelle semaine ? Les réservations seront effacées, le planning de cuissons est conservé.")) return;
+  await api("/api/admin/nouvelle-semaine", {});
+  charger();
+};
+
+(function init() {
+  const sauve = sessionStorage.getItem("madre_auth");
+  if (sauve) { auth = sauve; montrerApp(); } else montrerLogin();
+})();
+</script>
+</body>
+</html>
