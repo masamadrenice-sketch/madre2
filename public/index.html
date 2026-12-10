@@ -23,6 +23,16 @@
   h2 { color: var(--marron); margin: 22px 0 10px; }
   .sous-titre { opacity: 0.75; font-size: 0.9rem; margin-bottom: 16px; }
 
+  /* Écran d'entrée */
+  .porte { max-width: 380px; margin: 50px auto 30px; text-align: center; background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 14px; padding: 36px 26px; }
+  .porte h2 { margin-top: 0; }
+  .porte p { opacity: 0.8; font-size: 0.9rem; margin-bottom: 18px; }
+  .porte input { width: 100%; padding: 13px; border-radius: 10px; border: 1px solid var(--bordure); font-size: 1.2rem; font-family: inherit; text-align: center; letter-spacing: 4px; margin-bottom: 14px; }
+  .btn { display: inline-block; background: var(--marron); color: #fff; border: none; border-radius: 22px; padding: 12px 26px;
+         font-size: 1rem; font-family: inherit; cursor: pointer; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
+
   .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
   .jour { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(107,74,47,0.08); }
   .jour h3 { color: var(--marron); font-size: 1.05rem; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 2px solid var(--beige-fonce); }
@@ -40,65 +50,95 @@
   .selection ul { list-style: none; }
   .selection li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordure); }
   .qte button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 1rem; }
-  .champs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-  .champs input { flex: 1; min-width: 180px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--bordure); font-size: 1rem; font-family: inherit; }
-  .btn { display: inline-block; background: var(--marron); color: #fff; border: none; border-radius: 22px; padding: 12px 26px;
-         font-size: 1rem; font-family: inherit; cursor: pointer; margin-top: 14px; }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .confirmation { background: var(--carte); border: 2px solid var(--marron); border-radius: 12px; padding: 20px; margin-bottom: 20px; text-align: center; }
   .confirmation h2 { margin-top: 0; }
-  .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
-  .mes-res { margin-top: 30px; }
-  .mes-res li { display: flex; justify-content: space-between; align-items: center; background: var(--carte); border: 1px solid var(--bordure);
-                border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
-  .lien-suppr { background: none; border: none; color: #a33327; cursor: pointer; font-family: inherit; font-size: 0.9rem; text-decoration: underline; }
+  .lien-deco { background: none; border: none; color: var(--marron-clair); cursor: pointer; font-family: inherit; font-size: 0.85rem; text-decoration: underline; }
+  .salutations { text-align: center; margin-bottom: 18px; opacity: 0.9; }
   footer { text-align: center; padding: 26px 16px; font-size: 0.85rem; opacity: 0.7; }
 </style>
 </head>
 <body>
-<header>
-  <a class="connexion" href="/admin">Connexion</a>
-  <h1>MADRE - Slow Food Studio</h1>
-  <p>Réservez vos pains pour la semaine — sans paiement, ils seront mis de côté pour vous</p>
-</header>
-<main>
-  <div id="confirmation"></div>
 
-  <h2>Calendrier de la semaine</h2>
-  <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection.</p>
-  <div id="grille" class="grille">Chargement…</div>
+<!-- Écran d'entrée : seul le code est demandé -->
+<div id="porte" class="porte" hidden>
+  <h2>MADRE</h2>
+  <p>Entrez votre code pour accéder aux pains de la semaine.</p>
+  <input id="code" maxlength="6" placeholder="Votre code" style="text-transform:none" autocapitalize="none" autofocus>
+  <button id="entrer" class="btn">Entrer</button>
+  <div id="erreurCode"></div>
+</div>
 
-  <div class="selection">
-    <h3>Votre sélection (<span id="nb">0</span>)</h3>
-    <ul id="panier"></ul>
-    <div class="champs">
-      <input id="nom" placeholder="Votre nom *" autocomplete="name">
-      <input id="contact" placeholder="Téléphone ou email (facultatif)" autocomplete="tel">
+<!-- Site complet : visible après le code -->
+<div id="site" hidden>
+  <header>
+    <a class="connexion" href="/admin">Connexion</a>
+    <h1>MADRE - Slow Food Studio</h1>
+    <p>Réservez vos pains pour la semaine, sans paiement, ils seront mis de côté pour vous</p>
+  </header>
+  <main>
+    <div id="confirmation"></div>
+    <p class="salutations">Bonjour <b id="prenom"></b> — <button class="lien-deco" id="deco">Changer de code</button></p>
+
+    <h2>Calendrier de la semaine</h2>
+    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection.</p>
+    <div id="grille" class="grille">Chargement…</div>
+
+    <div class="selection">
+      <h3>Votre sélection (<span id="nb">0</span>)</h3>
+      <ul id="panier"></ul>
+      <button id="valider" class="btn" disabled>Réserver (gratuit)</button>
+      <div id="erreur"></div>
     </div>
-    <button id="valider" class="btn" disabled>Réserver (gratuit)</button>
-    <div id="erreur"></div>
-  </div>
-
-  <div class="mes-res">
-    <h2>Mes réservations</h2>
-    <p class="sous-titre">Indiquez votre nom pour retrouver ou annuler vos réservations.</p>
-    <input id="monNom" placeholder="Votre nom" style="padding:11px 12px;border-radius:10px;border:1px solid var(--bordure);font-size:1rem;font-family:inherit;width:100%;max-width:340px;">
-    <ul id="mesRes" style="list-style:none;margin-top:12px;"></ul>
-  </div>
-</main>
-<footer>MADRE — pains au levain, réservation gratuite, retrait à la boulangerie.</footer>
+  </main>
+  <footer>MADRE — pains au levain, réservation gratuite, retrait à la boulangerie.</footer>
+</div>
 
 <script>
 let donnees = null;
 let panier = []; // { jour, creneauIdx, qte }
+let membre = null; // { nom, membreId, code }
 
 const $ = (id) => document.getElementById(id);
 
-async function charger() {
-  donnees = await (await fetch("/api/public")).json();
-  afficherGrille();
+/* --- Écran d'entrée --- */
+async function essayerCode(code) {
+  const reponse = await fetch("/api/public", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (!reponse.ok) {
+    $("erreurCode").innerHTML = '<div class="erreur">Code inconnu. Vérifiez votre code ou contactez la boulangerie.</div>';
+    return false;
+  }
+  const r = await reponse.json();
+  membre = { nom: r.nom, membreId: r.membreId, code };
+  sessionStorage.setItem("madre_membre", JSON.stringify(membre));
+  donnees = r;
+  ouvrirSite();
+  return true;
 }
 
+function ouvrirSite() {
+  $("porte").hidden = true;
+  $("site").hidden = false;
+  $("prenom").textContent = membre.nom;
+  afficherGrille();
+  majPanier();
+}
+
+function montrerPorte() {
+  $("porte").hidden = false;
+  $("site").hidden = true;
+  $("code").value = "";
+  $("erreurCode").innerHTML = "";
+}
+
+$("entrer").onclick = () => essayerCode($("code").value.trim());
+$("code").onkeydown = (e) => { if (e.key === "Enter") essayerCode($("code").value.trim()); };
+$("deco").onclick = () => { sessionStorage.removeItem("madre_membre"); location.reload(); };
+
+/* --- Calendrier et commande --- */
 function painInfo(id) { return donnees.pains.find((p) => p.id === id); }
 
 function afficherGrille() {
@@ -125,7 +165,6 @@ function afficherGrille() {
     }
     $("grille").appendChild(col);
   }
-  majPanier();
 }
 
 function toggle(jour, i) {
@@ -148,7 +187,7 @@ function majPanier() {
       li.innerHTML = `<span><b>${p.nom}</b> — ${item.jour} à ${c.heure}</span>
         <span class="qte">
           <button data-a="moins">−</button> <b>${item.qte}</b> <button data-a="plus">+</button>
-          <button data-a="retirer" style="border:none;color:#a33327">✕</button>
+          <button data-a="retirer" style="border:none;color:#a33327">Retirer</button>
         </span>`;
       li.querySelector('[data-a="moins"]').onclick = () => { item.qte = Math.max(1, item.qte - 1); afficherGrille(); };
       li.querySelector('[data-a="plus"]').onclick = () => { item.qte = Math.min(5, item.qte + 1); afficherGrille(); };
@@ -157,20 +196,31 @@ function majPanier() {
     }
   }
   $("nb").textContent = panier.length;
-  $("valider").disabled = !panier.length || !$("nom").value.trim();
+  $("valider").disabled = !panier.length;
 }
 
-$("nom").oninput = majPanier;
+async function rafraichir() {
+  const r = await fetch("/api/public", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: membre.code }),
+  });
+  if (r.ok) { donnees = await r.json(); afficherGrille(); majPanier(); }
+}
 
 $("valider").onclick = async () => {
   $("erreur").textContent = "";
   const reponse = await fetch("/api/reserver", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nom: $("nom").value, contact: $("contact").value, items: panier }),
+    body: JSON.stringify({ code: membre.code, items: panier }),
   });
   const resultat = await reponse.json();
-  if (!reponse.ok) { $("erreur").textContent = resultat.erreur || "Erreur"; await charger(); return; }
+  if (!reponse.ok) {
+    $("erreur").textContent = resultat.erreur || "Erreur";
+    await rafraichir();
+    return;
+  }
   const items = resultat.reservations.map((r) => {
     const c = donnees.programme[r.jour][r.creneauIdx];
     return `<li style="border:none"><b>${painInfo(r.painId).nom}</b> × ${r.qte} — ${r.jour} à ${c.heure}</li>`;
@@ -181,22 +231,19 @@ $("valider").onclick = async () => {
     <ul style="list-style:none;padding:0;margin:10px 0">${items}</ul></div>`;
   window.scrollTo({ top: 0, behavior: "smooth" });
   panier = [];
-  $("nom").value = ""; $("contact").value = "";
-  await charger();
+  await rafraichir();
 };
 
-$("monNom").oninput = async () => {
-  const nom = $("monNom").value.trim().toLowerCase();
-  const ul = $("mesRes");
-  ul.innerHTML = "";
-  if (!nom) return;
-  const d = await (await fetch("/api/public")).json();
-  // Note: la liste complète n'est pas exposée publiquement ; l'annulation par le client
-  // passe par une route dédiée si vous l'activez. Ici, simple rappel local :
-  ul.innerHTML = `<li style="border:none;opacity:0.6;font-style:italic">En cas d'empêchement, appelez la boulangerie ou passez nous voir : nous retrouvons votre réservation à votre nom.</li>`;
-};
-
-charger();
+/* --- Démarrage --- */
+(async function init() {
+  const sauve = sessionStorage.getItem("madre_membre");
+  if (sauve) {
+    const m = JSON.parse(sauve);
+    const ok = await essayerCode(m.code);
+    if (ok) return;
+  }
+  montrerPorte();
+})();
 </script>
 </body>
 </html>
