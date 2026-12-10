@@ -201,6 +201,7 @@ function toggle(jour, i) {
   if (idx >= 0) panier.splice(idx, 1);
   else panier.push({ jour, creneauIdx: i, qte: 1 });
   afficherGrille();
+  majPanier();
 }
 
 function majPanier() {
