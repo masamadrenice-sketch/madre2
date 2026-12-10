@@ -15,14 +15,13 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #ffffff; color: #3a2f24; font-family: Georgia, 'Times New Roman', serif; min-height: 100vh; }
-  header { background: #ffffff; color: var(--marron); padding: 22px 20px; text-align: center; position: relative; }
+  header { background: #ffffff; color: var(--marron); padding: 22px 20px; text-align: center; }
   header h1 { font-size: 1.8rem; letter-spacing: 1px; }
   header p { opacity: 0.85; font-size: 0.95rem; margin-top: 4px; }
   main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 60px; }
   h2 { color: var(--marron); margin: 22px 0 10px; }
   .sous-titre { opacity: 0.75; font-size: 0.9rem; margin-bottom: 16px; }
 
-  /* Écran d'entrée */
   .porte { max-width: 380px; margin: 50px auto 30px; text-align: center; background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 14px; padding: 36px 26px; }
   .porte h2 { margin-top: 0; }
   .porte p { opacity: 0.8; font-size: 0.9rem; margin-bottom: 18px; }
@@ -32,23 +31,30 @@
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
+  .special-mois { background: var(--carte); border: 2px solid var(--marron); border-radius: 12px; padding: 18px; margin-bottom: 22px; text-align: center; }
+  .special-mois h3 { color: var(--marron); font-size: 1.1rem; margin-bottom: 6px; }
+  .special-mois .etiquette { display: inline-block; background: var(--marron); color: #fff; font-size: 0.75rem; letter-spacing: 1px; border-radius: 12px; padding: 3px 12px; margin-bottom: 8px; }
+
   .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
   .jour { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(107,74,47,0.08); }
   .jour h3 { color: var(--marron); font-size: 1.05rem; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 2px solid var(--beige-fonce); }
+  .jour.ferme { opacity: 0.6; }
   .pain { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 10px; border-radius: 10px; cursor: pointer;
           background: #fffdf7; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.95rem; transition: all 0.15s; }
   .pain:hover:not(:disabled) { border-color: var(--marron-clair); background: var(--beige); }
   .pain.selectionne { border: 2px solid var(--marron); background: var(--beige-fonce); }
-  .pain:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pain:disabled { opacity: 0.5; cursor: not-allowed; }
   .pain small { display: block; opacity: 0.7; font-size: 0.8rem; }
-  .reste { font-size: 0.8rem; font-weight: bold; color: var(--marron); }
-  .reste.epuise { color: #a33327; }
+  .pain .prix { font-weight: bold; color: var(--marron); }
   .vide { font-style: italic; opacity: 0.55; font-size: 0.85rem; }
+  .ferme-note { font-style: italic; opacity: 0.6; font-size: 0.8rem; margin-top: 4px; }
 
   .selection { background: var(--beige-fonce); border-radius: 12px; padding: 18px; margin-top: 26px; }
   .selection ul { list-style: none; }
   .selection li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordure); }
   .qte button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 1rem; }
+  .champ-prenom { margin-top: 14px; }
+  .champ-prenom input { padding: 11px 12px; border-radius: 10px; border: 1px solid var(--bordure); font-size: 1rem; font-family: inherit; width: 100%; max-width: 340px; }
   .confirmation { background: var(--carte); border: 2px solid var(--marron); border-radius: 12px; padding: 20px; margin-bottom: 20px; text-align: center; }
   .confirmation h2 { margin-top: 0; }
   .lien-deco { background: none; border: none; color: var(--marron-clair); cursor: pointer; font-family: inherit; font-size: 0.85rem; text-decoration: underline; }
@@ -58,33 +64,36 @@
 </head>
 <body>
 
-<!-- Écran d'entrée : seul le code est demandé -->
 <div id="porte" class="porte" hidden>
   <h2>MADRE</h2>
   <p>Entrez votre code pour accéder aux pains de la semaine.</p>
-  <input id="code" maxlength="6" placeholder="Votre code" style="text-transform:none" autocapitalize="none" autofocus>
+  <input id="code" maxlength="6" placeholder="Votre code" autocapitalize="none" autofocus>
   <button id="entrer" class="btn">Entrer</button>
   <div id="erreurCode"></div>
 </div>
 
-<!-- Site complet : visible après le code -->
 <div id="site" hidden>
   <header>
     <h1>MADRE - Slow Food Studio</h1>
-    <p>Réservez vos pains pour la semaine, sans paiement, ils seront mis de côté pour vous</p>
+    <p>Réservez vos pains pour la semaine, ils seront mis de côté pour vous</p>
   </header>
   <main>
     <div id="confirmation"></div>
-    <p class="salutations">Bonjour <b id="prenom"></b> — <button class="lien-deco" id="deco">Changer de code</button></p>
+    <p class="salutations">Bonjour <b id="prenomMembre"></b> — <button class="lien-deco" id="deco">Changer de code</button></p>
+
+    <div id="specialMois"></div>
 
     <h2>Calendrier de la semaine</h2>
-    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection.</p>
+    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection. Réservations fermées 2 jours avant chaque jour de retrait, à 21h.</p>
     <div id="grille" class="grille">Chargement…</div>
 
     <div class="selection">
       <h3>Votre sélection (<span id="nb">0</span>)</h3>
       <ul id="panier"></ul>
-      <button id="valider" class="btn" disabled>Réserver (gratuit)</button>
+      <div class="champ-prenom">
+        <input id="prenom" placeholder="Votre prénom *">
+      </div>
+      <button id="valider" class="btn" disabled>Réserver</button>
       <div id="erreur"></div>
     </div>
   </main>
@@ -93,12 +102,11 @@
 
 <script>
 let donnees = null;
-let panier = []; // { jour, creneauIdx, qte }
-let membre = null; // { nom, membreId, code }
+let panier = []; // { jour, creneauIdx, qte } ou { special: true, qte }
+let membre = null;
 
 const $ = (id) => document.getElementById(id);
 
-/* --- Écran d'entrée --- */
 async function essayerCode(code) {
   const reponse = await fetch("/api/public", {
     method: "POST",
@@ -110,7 +118,7 @@ async function essayerCode(code) {
     return false;
   }
   const r = await reponse.json();
-  membre = { nom: r.nom, membreId: r.membreId, code };
+  membre = { nom: r.nom, code };
   sessionStorage.setItem("madre_membre", JSON.stringify(membre));
   donnees = r;
   ouvrirSite();
@@ -120,7 +128,8 @@ async function essayerCode(code) {
 function ouvrirSite() {
   $("porte").hidden = true;
   $("site").hidden = false;
-  $("prenom").textContent = membre.nom;
+  $("prenomMembre").textContent = membre.nom;
+  afficherSpecial();
   afficherGrille();
   majPanier();
 }
@@ -136,14 +145,36 @@ $("entrer").onclick = () => essayerCode($("code").value.trim());
 $("code").onkeydown = (e) => { if (e.key === "Enter") essayerCode($("code").value.trim()); };
 $("deco").onclick = () => { sessionStorage.removeItem("madre_membre"); location.reload(); };
 
-/* --- Calendrier et commande --- */
 function painInfo(id) { return donnees.pains.find((p) => p.id === id); }
+function prixTxt(p) { return p.prix.toFixed(2).replace(".", ",") + " €"; }
+
+function afficherSpecial() {
+  const c = $("specialMois");
+  if (!donnees.special) { c.innerHTML = ""; return; }
+  const p = painInfo(donnees.special.painId);
+  const dispo = donnees.special.ouvert && donnees.special.restants > 0;
+  c.innerHTML = `<div class="special-mois">
+    <span class="etiquette">SPÉCIAL DU MOIS</span>
+    <h3>${p.nom}</h3>
+    <p>${p.poids} g — <b>${prixTxt(p)}</b></p>
+    <p style="font-size:0.85rem;opacity:0.75;margin-top:4px">Disponible chaque mardi</p>
+    <button class="btn" id="btnSpecial" ${dispo ? "" : "disabled"}>${donnees.special.ouvert ? "Ajouter à ma sélection" : "Réservations fermées"}</button>
+  </div>`;
+  const b = $("btnSpecial");
+  if (b && dispo) b.onclick = () => {
+    const idx = panier.findIndex((x) => x.special);
+    if (idx >= 0) panier.splice(idx, 1);
+    else panier.push({ special: true, qte: 1 });
+    majPanier();
+  };
+}
 
 function afficherGrille() {
   $("grille").innerHTML = "";
   for (const jour of donnees.jours) {
+    const ouvert = donnees.ouverts[jour];
     const col = document.createElement("div");
-    col.className = "jour";
+    col.className = "jour" + (ouvert ? "" : " ferme");
     col.innerHTML = `<h3>${jour}</h3>`;
     const creneaux = donnees.programme[jour] || [];
     if (!creneaux.length) {
@@ -153,20 +184,23 @@ function afficherGrille() {
         const p = painInfo(c.painId);
         const b = document.createElement("button");
         b.className = "pain";
-        b.disabled = c.restants === 0;
+        b.disabled = !ouvert;
+        const sel = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+        if (sel) b.classList.add("selectionne");
         b.innerHTML = `<b>${p.nom}</b>
-          <small>${c.heure} · ${p.desc}</small>
-          <span class="reste ${c.restants === 0 ? "epuise" : ""}">${c.restants === 0 ? "Complet" : c.restants + " disponibles"}</span>`;
+          <small>${p.poids} g</small>
+          <span class="prix">${prixTxt(p)}</span>`;
         b.onclick = () => toggle(jour, i);
         col.appendChild(b);
       });
+      if (!ouvert) col.innerHTML += `<p class="ferme-note">Réservations fermées (délai dépassé)</p>`;
     }
     $("grille").appendChild(col);
   }
 }
 
 function toggle(jour, i) {
-  const idx = panier.findIndex((x) => x.jour === jour && x.creneauIdx === i);
+  const idx = panier.findIndex((x) => !x.special && x.jour === jour && x.creneauIdx === i);
   if (idx >= 0) panier.splice(idx, 1);
   else panier.push({ jour, creneauIdx: i, qte: 1 });
   afficherGrille();
@@ -179,23 +213,35 @@ function majPanier() {
     ul.innerHTML = `<li style="border:none;opacity:0.65;font-style:italic">Aucun pain sélectionné pour l'instant.</li>`;
   } else {
     for (const item of panier) {
-      const c = donnees.programme[item.jour][item.creneauIdx];
-      const p = painInfo(c.painId);
+      let nom, quand;
+      if (item.special) {
+        const p = painInfo(donnees.special.painId);
+        nom = p.nom; quand = "Spécial du mois (mardi)";
+      } else {
+        const p = painInfo(donnees.programme[item.jour][item.creneauIdx].painId);
+        nom = p.nom; quand = item.jour;
+      }
       const li = document.createElement("li");
-      li.innerHTML = `<span><b>${p.nom}</b> — ${item.jour} à ${c.heure}</span>
+      li.innerHTML = `<span><b>${nom}</b> — ${quand}</span>
         <span class="qte">
           <button data-a="moins">−</button> <b>${item.qte}</b> <button data-a="plus">+</button>
           <button data-a="retirer" style="border:none;color:#a33327">Retirer</button>
         </span>`;
-      li.querySelector('[data-a="moins"]').onclick = () => { item.qte = Math.max(1, item.qte - 1); afficherGrille(); };
-      li.querySelector('[data-a="plus"]').onclick = () => { item.qte = Math.min(5, item.qte + 1); afficherGrille(); };
-      li.querySelector('[data-a="retirer"]').onclick = () => toggle(item.jour, item.creneauIdx);
+      li.querySelector('[data-a="moins"]').onclick = () => { item.qte = Math.max(1, item.qte - 1); majPanier(); };
+      li.querySelector('[data-a="plus"]').onclick = () => { item.qte = Math.min(5, item.qte + 1); majPanier(); };
+      li.querySelector('[data-a="retirer"]').onclick = () => {
+        const idx = panier.indexOf(item);
+        panier.splice(idx, 1);
+        afficherGrille(); majPanier();
+      };
       ul.appendChild(li);
     }
   }
   $("nb").textContent = panier.length;
-  $("valider").disabled = !panier.length;
+  $("valider").disabled = !panier.length || !$("prenom").value.trim();
 }
+
+$("prenom").oninput = majPanier;
 
 async function rafraichir() {
   const r = await fetch("/api/public", {
@@ -203,7 +249,7 @@ async function rafraichir() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code: membre.code }),
   });
-  if (r.ok) { donnees = await r.json(); afficherGrille(); majPanier(); }
+  if (r.ok) { donnees = await r.json(); afficherSpecial(); afficherGrille(); majPanier(); }
 }
 
 $("valider").onclick = async () => {
@@ -211,7 +257,7 @@ $("valider").onclick = async () => {
   const reponse = await fetch("/api/reserver", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code: membre.code, items: panier }),
+    body: JSON.stringify({ code: membre.code, prenom: $("prenom").value, items: panier }),
   });
   const resultat = await reponse.json();
   if (!reponse.ok) {
@@ -220,25 +266,24 @@ $("valider").onclick = async () => {
     return;
   }
   const items = resultat.reservations.map((r) => {
-    const c = donnees.programme[r.jour][r.creneauIdx];
-    return `<li style="border:none"><b>${painInfo(r.painId).nom}</b> × ${r.qte} — ${r.jour} à ${c.heure}</li>`;
+    const p = painInfo(r.painId);
+    return `<li style="border:none"><b>${p ? p.nom : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois (mardi)" : r.jour}</li>`;
   }).join("");
   $("confirmation").innerHTML = `<div class="confirmation">
-    <h2>Réservation confirmée, merci ${resultat.reservations[0].nom} !</h2>
-    <p>Vos pains seront mis de côté. Présentez-vous à l'heure de cuisson indiquée.</p>
+    <h2>Réservation confirmée, merci ${resultat.reservations[0].prenom} !</h2>
+    <p>Vos pains seront mis de côté. Présentez-vous le jour indiqué.</p>
     <ul style="list-style:none;padding:0;margin:10px 0">${items}</ul></div>`;
   window.scrollTo({ top: 0, behavior: "smooth" });
   panier = [];
+  $("prenom").value = "";
   await rafraichir();
 };
 
-/* --- Démarrage --- */
 (async function init() {
   const sauve = sessionStorage.getItem("madre_membre");
   if (sauve) {
     const m = JSON.parse(sauve);
-    const ok = await essayerCode(m.code);
-    if (ok) return;
+    if (await essayerCode(m.code)) return;
   }
   montrerPorte();
 })();
