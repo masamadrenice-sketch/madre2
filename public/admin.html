@@ -49,6 +49,9 @@
   .badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 12px; background: var(--beige-fonce); color: var(--marron); }
   .badge.retiree { background: #e4ead9; color: #3d5a2f; }
   .badge.annulee { background: #fbeaea; color: #a33327; }
+  .membres .ligne { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .membres label { font-size: 0.85rem; display: block; margin-bottom: 4px; color: var(--marron); }
+  .membres input { padding: 10px; border-radius: 10px; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.95rem; }
   .haut { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 </style>
 </head>
@@ -84,6 +87,18 @@
         <button type="submit" class="btn small">Ajouter</button>
       </div>
     </form>
+
+    <h2>Membres</h2>
+    <p class="sous-titre">Créez un code à 6 caractères (chiffres ou lettres, sans accent) par membre : seul un code valide permet de commander sur le site.</p>
+    <form class="ajout membres" id="formMembre" style="margin-top:0">
+      <div class="ligne">
+        <div><label>Nom du membre</label><input id="mNom" placeholder="Ex. Camille"></div>
+        <div><label>Code (6 caractères)</label><input id="mCode" maxlength="6" placeholder="Ex. boul12" style="width:150px" autocapitalize="none"></div>
+        <button type="submit" class="btn small">Ajouter le membre</button>
+      </div>
+      <div id="errMembre"></div>
+    </form>
+    <table id="tblM"><thead><tr><th>Nom</th><th>Code</th><th></th></tr></thead><tbody id="membresBody"></tbody></table>
 
     <h2>Réservations</h2>
     <table id="tbl">
@@ -145,6 +160,7 @@ async function charger() {
   remplirSelects();
   afficherJours();
   afficherRes();
+  afficherMembres();
 }
 
 function remplirSelects() {
@@ -188,6 +204,35 @@ function afficherJours() {
     charger();
   });
 }
+
+function afficherMembres() {
+  const t = $("membresBody");
+  t.innerHTML = "";
+  if (!donnees.membres || !donnees.membres.length) {
+    t.innerHTML = `<tr><td colspan="3" class="vide">Aucun membre pour l'instant</td></tr>`;
+    return;
+  }
+  for (const m of donnees.membres) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${m.nom}</b></td><td>${m.code}</td>
+      <td><button class="btn small ro" data-msuppr="${m.id}">Supprimer</button></td>`;
+    t.appendChild(tr);
+  }
+  t.querySelectorAll("[data-msuppr]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/membre-suppr", { id: b.dataset.msuppr });
+    charger();
+  });
+}
+
+$("formMembre").onsubmit = async (e) => {
+  e.preventDefault();
+  $("errMembre").innerHTML = "";
+  const r = await fetch("/api/admin/membre", { method: "POST", headers: headers(), body: JSON.stringify({ nom: $("mNom").value, code: $("mCode").value }) });
+  const j = await r.json();
+  if (!r.ok) { $("errMembre").innerHTML = `<div class="erreur">${j.erreur || "Erreur"}</div>`; return; }
+  $("mNom").value = ""; $("mCode").value = "";
+  charger();
+};
 
 function afficherRes() {
   const t = $("resBody");
