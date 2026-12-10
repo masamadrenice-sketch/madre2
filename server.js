@@ -38,10 +38,11 @@ function charger() {
   try {
     db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
   } catch (e) {
-    db = { programme: programmeInitial(), reservations: [], pains: PAINS };
+    db = { programme: programmeInitial(), reservations: [], pains: PAINS, membres: [] };
     sauver();
   }
   if (!db.pains) db.pains = PAINS;
+  if (!db.membres) db.membres = [];
 }
 function sauver() {
   fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
@@ -79,7 +80,10 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/data.json") return envoyer(res, 403, "Interdit");
 
   /* --- Public --- */
-  if (req.method === "GET" && url.pathname === "/api/public") {
+  if (req.method === "POST" && url.pathname === "/api/public") {
+    const b = await lireBody(req);
+    const m = db.membres.find((x) => x.code.toLowerCase() === String(b.code || "").trim().toLowerCase());
+    if (!m) return envoyer(res, 401, { erreur: "Code inconnu" });
     const programme = {};
     for (const j of JOURS) {
       programme[j] = (db.programme[j] || []).map((_, i) => {
@@ -87,13 +91,22 @@ const server = http.createServer(async (req, res) => {
         return { painId: s.painId, heure: s.heure, restants: s.restants };
       });
     }
-    return envoyer(res, 200, { pains: db.pains, jours: JOURS, programme });
+    return envoyer(res, 200, { nom: m.nom, membreId: m.id, pains: db.pains, jours: JOURS, programme });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/login") {
+    const b = await lireBody(req);
+    const m = db.membres.find((x) => x.code.toLowerCase() === String(b.code || "").trim().toLowerCase());
+    if (!m) return envoyer(res, 401, { erreur: "Code inconnu" });
+    return envoyer(res, 200, { ok: true, nom: m.nom, membreId: m.id });
   }
 
   if (req.method === "POST" && url.pathname === "/api/reserver") {
     const b = await lireBody(req);
-    if (!b.nom || !Array.isArray(b.items) || b.items.length === 0)
-      return envoyer(res, 400, { erreur: "Nom et sélection requis" });
+    const membre = db.membres.find((x) => x.code.toLowerCase() === String(b.code || "").trim().toLowerCase());
+    if (!membre) return envoyer(res, 401, { erreur: "Code membre requis" });
+    if (!Array.isArray(b.items) || b.items.length === 0)
+      return envoyer(res, 400, { erreur: "Sélection requise" });
     const nouvelles = [];
     for (const item of b.items) {
       const s = resumePublic(item.jour, item.creneauIdx);
@@ -103,7 +116,7 @@ const server = http.createServer(async (req, res) => {
         return envoyer(res, 409, { erreur: `Plus que ${s.restants} disponible(s) pour ce pain` });
       nouvelles.push({
         id: crypto.randomUUID(),
-        nom: String(b.nom).slice(0, 80),
+        nom: membre.nom, membreId: membre.id,
         contact: String(b.contact || "").slice(0, 120),
         jour: item.jour, creneauIdx: item.creneauIdx, painId: s.painId,
         qte, statut: "confirmee", date: new Date().toISOString(),
@@ -125,7 +138,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/admin/etat") {
       const programme = {};
       for (const j of JOURS) programme[j] = (db.programme[j] || []).map((_, i) => resumePublic(j, i));
-      return envoyer(res, 200, { pains: db.pains, jours: JOURS, programme, reservations: db.reservations });
+      return envoyer(res, 200, { pains: db.pains, jours: JOURS, programme, reservations: db.reservations, membres: db.membres });
     }
     if (req.method === "POST" && url.pathname === "/api/admin/creneau") {
       const b = await lireBody(req);
@@ -150,7 +163,25 @@ const server = http.createServer(async (req, res) => {
       sauver();
       return envoyer(res, 200, { ok: true });
     }
-    if (req.method === "POST" && url.pathname === "/api/admin/reservation-statut") {
+    if (req.method === "POST" && url.pathname === "/api/admin/membre") {
+    const b = await lireBody(req);
+    const nom = String(b.nom || "").trim();
+    const code = String(b.code || "").trim();
+    if (!nom || !/^[A-Za-z0-9]{6}$/.test(code))
+      return envoyer(res, 400, { erreur: "Nom requis et code de 6 caractères (chiffres ou lettres, sans accent)" });
+    if (db.membres.some((m) => m.code.toLowerCase() === code.toLowerCase()))
+      return envoyer(res, 400, { erreur: "Ce code existe déjà" });
+    db.membres.push({ id: crypto.randomUUID(), nom: nom.slice(0, 80), code });
+    sauver();
+    return envoyer(res, 200, { ok: true });
+  }
+  if (req.method === "POST" && url.pathname === "/api/admin/membre-suppr") {
+    const b = await lireBody(req);
+    db.membres = db.membres.filter((m) => m.id !== b.id);
+    sauver();
+    return envoyer(res, 200, { ok: true });
+  }
+  if (req.method === "POST" && url.pathname === "/api/admin/reservation-statut") {
       const b = await lireBody(req);
       const r = db.reservations.find((x) => x.id === b.id);
       if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
