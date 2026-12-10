@@ -174,8 +174,7 @@ const server = http.createServer(async (req, res) => {
     const b = await lireBody(req);
     const membre = trouverMembre(b.code);
     if (!membre) return envoyer(res, 401, { erreur: "Code membre requis" });
-    const prenom = String(b.prenom || "").trim().slice(0, 60);
-    if (!prenom) return envoyer(res, 400, { erreur: "Votre prénom est requis" });
+    const prenom = membre.nom; // le prénom est associé au code du membre
     if (!Array.isArray(b.items) || b.items.length === 0)
       return envoyer(res, 400, { erreur: "Sélection requise" });
     const nouvelles = [];
