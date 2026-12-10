@@ -48,6 +48,12 @@
   .badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 12px; background: var(--beige-fonce); color: var(--marron); }
   .badge.retiree { background: #e4ead9; color: #3d5a2f; }
   .badge.annulee { background: #fbeaea; color: #a33327; }
+  .onglets { display: flex; gap: 6px; flex-wrap: wrap; margin: 18px 0 6px; border-bottom: 2px solid var(--bordure); }
+  .onglet { background: none; border: none; border-bottom: 3px solid transparent; color: var(--marron-clair); cursor: pointer;
+            font-family: inherit; font-size: 0.95rem; padding: 10px 14px; margin-bottom: -2px; }
+  .onglet.actif { color: var(--marron); font-weight: bold; border-bottom-color: var(--marron); }
+  .contenu-onglet { display: none; }
+  .contenu-onglet.actif { display: block; }
   .haut { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
   .lien { color: var(--marron-clair); text-decoration: underline; font-size: 0.9rem; }
 </style>
@@ -68,9 +74,18 @@
 
   <div id="app" hidden>
     <div class="haut">
-      <h2 style="margin:10px 0">Planning de la semaine</h2>
+      <h2 style="margin:10px 0">Gestion</h2>
       <button id="logout" class="btn small ro">Quitter</button>
     </div>
+    <nav class="onglets">
+      <button class="onglet actif" data-o="planning">Planning</button>
+      <button class="onglet" data-o="pains">Pains</button>
+      <button class="onglet" data-o="reservations">Réservations</button>
+      <button class="onglet" data-o="historique">Historique</button>
+      <button class="onglet" data-o="membres">Membres</button>
+    </nav>
+
+    <div class="contenu-onglet actif" id="ong-planning">
     <div id="jours"></div>
 
     <form class="bloc" id="formAjout">
@@ -95,6 +110,9 @@
       <p id="specialActuel" class="sous-titre" style="margin:10px 0 0"></p>
     </form>
 
+    </div>
+
+    <div class="contenu-onglet" id="ong-pains">
     <h2>Références pains</h2>
     <p class="sous-titre">Modifiez les noms, poids, prix. Ces valeurs sont visibles par vos membres ; les quantités ne le sont pas.</p>
     <table id="tblP"><thead><tr><th>Nom</th><th>Poids (g)</th><th>Prix (€)</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
@@ -108,14 +126,27 @@
       </div>
     </form>
 
+    </div>
+
+    <div class="contenu-onglet" id="ong-reservations">
     <h2>Réservations de la semaine</h2>
     <table><thead><tr><th>Prénom</th><th>Membre</th><th>Pain</th><th>Jour</th><th>Qté</th><th>Statut</th><th></th></tr></thead>
       <tbody id="resBody"></tbody></table>
 
+    <h2>Semaine terminée ?</h2>
+    <p class="sous-titre">Les réservations passent dans l'historique ; votre planning de cuissons est conservé.</p>
+    <button id="newWeek" class="btn ro">Démarrer une nouvelle semaine</button>
+
+    </div>
+
+    <div class="contenu-onglet" id="ong-historique">
     <h2>Historique (2 dernières semaines)</h2>
     <table><thead><tr><th>Date</th><th>Prénom</th><th>Membre</th><th>Pain</th><th>Jour</th><th>Qté</th><th>Statut</th></tr></thead>
       <tbody id="histBody"></tbody></table>
 
+    </div>
+
+    <div class="contenu-onglet" id="ong-membres">
     <h2>Membres</h2>
     <p class="sous-titre">Créez un code à 6 caractères (chiffres ou lettres, sans accent) par membre.</p>
     <form class="bloc" id="formMembre">
@@ -128,9 +159,7 @@
     </form>
     <table><thead><tr><th>Nom</th><th>Code</th><th></th></tr></thead><tbody id="membresBody"></tbody></table>
 
-    <h2>Semaine terminée ?</h2>
-    <p class="sous-titre">Les réservations passent dans l'historique ; votre planning de cuissons est conservé.</p>
-    <button id="newWeek" class="btn ro">Démarrer une nouvelle semaine</button>
+    </div>
   </div>
 </main>
 
@@ -172,6 +201,13 @@ $("btnLogin").onclick = async () => {
 };
 $("mdp").onkeydown = (e) => { if (e.key === "Enter") $("btnLogin").click(); };
 $("logout").onclick = () => montrerLogin();
+
+document.querySelectorAll(".onglet").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".onglet").forEach((x) => x.classList.remove("actif"));
+  document.querySelectorAll(".contenu-onglet").forEach((x) => x.classList.remove("actif"));
+  b.classList.add("actif");
+  $("ong-" + b.dataset.o).classList.add("actif");
+});
 
 function pain(id) { return donnees.pains.find((p) => p.id === id); }
 function painNom(id) { const p = pain(id); return p ? p.nom : "(réf. supprimée)"; }
