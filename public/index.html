@@ -180,7 +180,7 @@ function afficherSpecial() {
   c.innerHTML = `<div class="special-mois">
     <span class="etiquette">SPÉCIAL DU MOIS</span>
     <h3>${p.nom}</h3>
-    <p>${p.poids} g — <b>${prixTxt(p)}</b></p>
+    <p>${p.poids} — <b>${prixTxt(p)}</b></p>
     <p style="font-size:0.85rem;opacity:0.75;margin-top:4px">Disponible chaque mardi</p>
     <button class="btn" id="btnSpecial" ${dispo ? "" : "disabled"}>${donnees.special.ouvert ? "Ajouter à ma sélection" : "Réservations fermées"}</button>
   </div>`;
@@ -219,7 +219,7 @@ function afficherGrille() {
         const sel = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
         if (sel) b.classList.add("selectionne");
         b.innerHTML = `<b>${p.nom}</b>
-          <small>${p.poids} g</small>
+          <small>${p.poids}</small>
           <span class="prix">${prixTxt(p)}</span>`;
         b.onclick = () => toggle(jour, i);
         col.appendChild(b);
