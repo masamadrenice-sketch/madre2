@@ -17,6 +17,7 @@
   body { background: #ffffff; color: #3a2f24; font-family: Georgia, 'Times New Roman', serif; min-height: 100vh; }
   header { background: #ffffff; color: var(--marron); padding: 22px 20px; text-align: center; }
   header h1 { font-size: 1.8rem; letter-spacing: 1px; }
+  .sous-titre-titre { display: block; font-size: 0.8rem; font-weight: normal; letter-spacing: 4px; opacity: 0.75; margin-top: 2px; }
   header p { opacity: 0.85; font-size: 0.95rem; margin-top: 4px; }
   main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 60px; }
   h2 { color: var(--marron); margin: 22px 0 10px; }
@@ -75,11 +76,11 @@
 
 <div id="site" hidden>
   <header>
-    <h1>MADRE - Slow Food Studio</h1>
-    <p>Réservez vos pains pour la semaine, ils seront mis de côté pour vous</p>
+    <h1>MADRE<span class="sous-titre-titre">Slow Food Studio</span></h1>
+    <p>Réservez vos pains pour la semaine, MADRE les mettra de côté pour vous.</p>
   </header>
   <main>
-    <p class="salutations">Bonjour <b id="prenomMembre"></b> — <button class="lien-deco" id="deco">Changer de code</button></p>
+    <p class="salutations">Bonjour <b id="prenomMembre"></b> — <button class="lien-deco" id="deco">Changer d'utilisateur</button></p>
 
     <div id="specialMois"></div>
 
@@ -93,8 +94,14 @@
       <button id="valider" class="btn" disabled>Réserver</button>
       <div id="erreur"></div>
     </div>
+
+    <div class="mes-res">
+      <h2>Mes réservations</h2>
+      <p class="sous-titre">Vous pouvez ajuster ou annuler vos réservations tant que le délai est ouvert.</p>
+      <ul id="mesRes" style="list-style:none;margin-top:12px;"></ul>
+    </div>
   </main>
-  <footer>MADRE — pains au levain, réservation gratuite, retrait à la boulangerie.</footer>
+  <footer>MADRE — pains sur levain, réservation gratuite, livré chez vous.</footer>
 </div>
 
 <div id="confirmation"></div>
@@ -131,6 +138,7 @@ function ouvrirSite() {
   afficherSpecial();
   afficherGrille();
   majPanier();
+  majMesRes();
 }
 
 function montrerPorte() {
@@ -168,13 +176,20 @@ function afficherSpecial() {
   };
 }
 
+const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+function dateTxt(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)));
+  return d.getDate() + " " + MOIS[d.getMonth()];
+}
+
 function afficherGrille() {
   $("grille").innerHTML = "";
   for (const jour of donnees.jours) {
     const ouvert = donnees.ouverts[jour];
     const col = document.createElement("div");
     col.className = "jour" + (ouvert ? "" : " ferme");
-    col.innerHTML = `<h3>${jour}</h3>`;
+    col.innerHTML = `<h3>${jour}, ${dateTxt(donnees.dates[jour])}</h3>`;
     const creneaux = donnees.programme[jour] || [];
     if (!creneaux.length) {
       col.innerHTML += `<p class="vide">Pas de cuisson ce jour</p>`;
@@ -241,13 +256,51 @@ function majPanier() {
   $("valider").disabled = !panier.length;
 }
 
+async function majMesRes() {
+  const ul = $("mesRes");
+  if (!donnees.mesReservations || !donnees.mesReservations.length) {
+    ul.innerHTML = `<li style="border:none;opacity:0.6;font-style:italic">Aucune réservation en cours.</li>`;
+    return;
+  }
+  ul.innerHTML = "";
+  for (const r of donnees.mesReservations) {
+    const p = painInfo(r.painId);
+    const ouvertRes = donnees.ouverts[r.special ? "Mardi" : r.jour];
+    const li = document.createElement("li");
+    li.innerHTML = `<span><b>${p ? p.nom : ""}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])} · × ${r.qte}</span>
+      <span class="qte">${ouvertRes ? `
+        <button data-r="moins" data-id="${r.id}">−</button>
+        <button data-r="plus" data-id="${r.id}">+</button>
+        <button data-r="annuler" data-id="${r.id}" style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>` :
+        `<span class="ferme-note">délai dépassé</span>`}
+      </span>`;
+    ul.appendChild(li);
+  }
+  ul.querySelectorAll("[data-r]").forEach((b) => b.onclick = async () => {
+    const id = b.dataset.id;
+    if (b.dataset.r === "annuler") {
+      if (!confirm("Annuler cette réservation ?")) return;
+      const rep = await fetch("/api/annuler", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: membre.code, id }) });
+      const j = await rep.json();
+      if (!rep.ok) { alert(j.erreur || "Erreur"); return; }
+    } else {
+      const r = donnees.mesReservations.find((x) => x.id === id);
+      const qte = b.dataset.r === "plus" ? r.qte + 1 : r.qte - 1;
+      const rep = await fetch("/api/modifier", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: membre.code, id, qte }) });
+      const j = await rep.json();
+      if (!rep.ok) { alert(j.erreur || "Erreur"); return; }
+    }
+    await rafraichir();
+  });
+}
+
 async function rafraichir() {
   const r = await fetch("/api/public", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code: membre.code }),
   });
-  if (r.ok) { donnees = await r.json(); afficherSpecial(); afficherGrille(); majPanier(); }
+  if (r.ok) { donnees = await r.json(); afficherSpecial(); afficherGrille(); majPanier(); majMesRes(); }
 }
 
 $("valider").onclick = async () => {
@@ -269,7 +322,7 @@ $("valider").onclick = async () => {
   }).join("");
   $("confirmation").innerHTML = `<div class="voile"><div class="confirmation">
     <h2>Réservation confirmée !</h2>
-    <p>Merci ${resultat.reservations[0].prenom}, vos pains seront mis de côté. MADRE vous contactera le jour indiqué.</p>
+    <p>Merci ${resultat.reservations[0].prenom}, vos pains seront mis de côté. Présentez-vous le jour indiqué.</p>
     <ul style="list-style:none;padding:0;margin:12px 0;text-align:left">${items}</ul>
     <button class="btn" id="fermerConf">Fermer</button>
   </div></div>`;
