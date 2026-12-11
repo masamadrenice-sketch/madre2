@@ -254,8 +254,12 @@ function afficherJours() {
     const creneaux = donnees.programme[jour] || [];
     if (!creneaux.length) html += `<p class="vide">Aucune cuisson programmée</p>`;
     creneaux.forEach((cr, i) => {
+      const vars = donnees.pains.filter((x) => x.parent === cr.painId);
+      const sousTitreVars = vars.length
+        ? `<small style="display:block;margin-top:2px">${vars.map((v) => v.poids + " — " + prixTxt(v.prix)).join(" · ")}</small>`
+        : "";
       html += `<div class="creneau">
-        <span class="infos"><b>${painNom(cr.painId)}</b>
+        <span class="infos"><b>${painNom(cr.painId)}</b>${sousTitreVars}
           <small>${cr.reserves} réservés / ${cr.capacite} (${cr.restants} restants)</small></span>
         <span>
           <input type="number" min="1" value="${cr.capacite}" data-j="${jour}" data-i="${i}">
