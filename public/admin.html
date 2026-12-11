@@ -121,11 +121,11 @@
         <div><label>Nom</label><input id="pNom" placeholder="Ex. Pain novelty"></div>
         <div><label>Format</label><input id="pPoids" placeholder="Ex. 4 x 100 g" style="width:120px"></div>
         <div><label>Prix (€)</label><input id="pPrix" type="number" min="0" step="0.1" style="width:90px"></div>
-        <div style="flex:1;min-width:220px"><label>Options (séparées par des virgules)</label><input id="pOptions" placeholder="Ex. L, M, XS ou olives, noix" style="width:100%"></div>
+        <div><label>Variation de</label><select id="pParent"></select></div>
         <button type="submit" class="btn small">Ajouter</button>
       </div>
     </form>
-    <table id="tblP"><thead><tr><th>Nom</th><th>Format</th><th>Prix (€)</th><th>Options (formats ou garnitures, séparées par des virgules)</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
+    <table id="tblP"><thead><tr><th>Nom</th><th>Format</th><th>Prix (€)</th><th>Variation de</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
 
     </div>
 
@@ -237,9 +237,14 @@ function remplirSelects() {
   }
   $("aPain").innerHTML = "";
   $("sPain").innerHTML = "";
+  $("pParent").innerHTML = "";
+  $("pParent").add(new Option("— (référence principale)", ""));
+  const parents = parentsPains();
+  parents.forEach((pp) => $("pParent").add(new Option(pp.nom, pp.id)));
   donnees.pains.forEach((p) => {
-    $("aPain").add(new Option(p.nom + " (" + prixTxt(p.prix) + ")", p.id));
-    $("sPain").add(new Option(p.nom, p.id));
+    const lib = p.parent ? "   → " + p.poids + " — " + prixTxt(p.prix) : p.nom + " (" + prixTxt(p.prix) + ")";
+    $("aPain").add(new Option(lib, p.id));
+    if (!p.parent) $("sPain").add(new Option(p.nom, p.id));
   });
 }
 
@@ -299,6 +304,14 @@ function afficherSpecial() {
   });
 }
 
+function parentsPains() { return donnees.pains.filter((x) => !x.parent); }
+
+function nomPainComplet(id) {
+  const p = donnees.pains.find((x) => x.id === id);
+  if (!p) return "";
+  return p.parent ? p.nom + " — " + p.poids : p.nom;
+}
+
 function afficherPains() {
   const t = $("painsBody");
   t.innerHTML = "";
@@ -307,7 +320,7 @@ function afficherPains() {
     tr.innerHTML = `<td><input data-f="nom" data-id="${p.id}" value="${p.nom.replace(/"/g, "&quot;")}"></td>
       <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" style="max-width:140px"></td>
       <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
-      <td><input data-f="options" data-id="${p.id}" value="${(p.options || []).join(", ")}" placeholder="Ex. L, M, XS" style="min-width:200px"></td>
+      <td><select data-f="parent" data-id="${p.id}" style="max-width:160px"><option value="">—</option>${parentsPains().map((pp) => `<option value="${pp.id}" ${p.parent === pp.id ? "selected" : ""}>${pp.nom}</option>`).join("")}</select></td>
       <td>
         <button class="btn small" data-psave="${p.id}">Enregistrer</button>
         <button class="btn small ro" data-pdel="${p.id}">Supprimer</button>
@@ -322,7 +335,7 @@ function afficherPains() {
       nom: tr.querySelector('[data-f="nom"]').value,
       poids: tr.querySelector('[data-f="poids"]').value,
       prix: Number(tr.querySelector('[data-f="prix"]').value),
-      options: tr.querySelector('[data-f="options"]').value,
+      parent: tr.querySelector('[data-f="parent"]').value || null,
     });
     charger();
   });
@@ -357,7 +370,7 @@ function afficherRes() {
     const dt = d ? `, ${dateTxt(d + "T12:00:00")}` : "";
     const groupes = new Map();
     for (const r of duJour) {
-      const ref = r.special ? "Spécial du mois" : painNom(r.painId);
+      const ref = r.special ? "Spécial du mois" : nomPainComplet(r.painId);
       if (!groupes.has(ref)) groupes.set(ref, []);
       groupes.get(ref).push(r);
     }
@@ -366,7 +379,7 @@ function afficherRes() {
       const tot = liste.reduce((n, r) => n + r.qte, 0);
       html += `<tr><td colspan="5" style="background:var(--carte);font-weight:bold">${ref} — ${tot}</td></tr>`;
       for (const r of liste) {
-        html += `<tr><td><b>${r.prenom || "—"}</b></td><td>${r.nom}${r.option ? " — " + r.option : ""}</td><td>${r.qte}</td>
+        html += `<tr><td><b>${r.prenom || "—"}</b></td><td>${r.nom}</td><td>${r.qte}</td>
           <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>`;
       }
     }
@@ -421,7 +434,7 @@ function afficherHist() {
   for (const r of trierHist(donnees.historique)) {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${dateTxt(r.date)}</td><td>${r.prenom || "—"}</td><td>${r.nom}</td>
-      <td>${r.special ? "Spécial : " : ""}${painNom(r.painId)}${r.option ? " — " + r.option : ""}</td><td>${r.qte}</td>
+      <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
       <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
       <td><button class="btn small" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
     t.appendChild(tr);
@@ -488,9 +501,9 @@ $("formPain").onsubmit = async (e) => {
   e.preventDefault();
   await api("/api/admin/pain", {
     nom: $("pNom").value, poids: $("pPoids").value, prix: Number($("pPrix").value),
-    options: $("pOptions").value,
+    parent: $("pParent").value || null,
   });
-  $("pNom").value = ""; $("pPoids").value = ""; $("pPrix").value = ""; $("pOptions").value = "";
+  $("pNom").value = ""; $("pPoids").value = ""; $("pPrix").value = "";
   charger();
 };
 
