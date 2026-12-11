@@ -331,11 +331,14 @@ function afficherPains() {
     let el = tr.nextElementSibling;
     while (el && el.dataset.pvarrow) { lignes.push(el); el = el.nextElementSibling; }
     for (const ligne of lignes) {
+      const id = ligne.querySelector('[data-f="nom"]').dataset.id;
+      const p = donnees.pains.find((x) => x.id === id);
       await api("/api/admin/pain", {
-        id: ligne.querySelector('[data-f="nom"]').dataset.id,
+        id,
         nom: ligne.querySelector('[data-f="nom"]').value,
         poids: ligne.querySelector('[data-f="poids"]').value,
         prix: Number(ligne.querySelector('[data-f="prix"]').value),
+        parent: p && p.parent ? p.parent : null,
       });
     }
     charger();
