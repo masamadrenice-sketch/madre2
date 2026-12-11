@@ -46,7 +46,12 @@
   .jour h3 { color: var(--marron); font-size: 1.05rem; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 2px solid var(--beige-fonce); }
   .jour.ferme { opacity: 0.6; }
   .pain { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 10px; border-radius: 10px; cursor: pointer;
-          background: #fffdf7; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.95rem; transition: all 0.15s; }
+          background: #fffdf7; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.95rem; transition: all 0.15s;
+          color: #3a2f24; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; }
+  .pain b, .pain small, .pain .prix { color: inherit; -webkit-text-fill-color: currentColor; }
+  button, .btn, select { -webkit-tap-highlight-color: transparent; }
+  .groupe-ligne .btn { color: #fff; }
+  .pain select { color: #3a2f24; }
   .pain:hover:not(:disabled) { border-color: var(--marron-clair); background: var(--beige); }
   .pain.selectionne { border: 2px solid var(--marron); background: var(--beige-fonce); }
   .pain:disabled { opacity: 0.5; cursor: not-allowed; }
