@@ -119,7 +119,7 @@
       <h3>Nouvelle référence</h3>
       <div class="ligne">
         <div><label>Nom</label><input id="pNom" placeholder="Ex. Pain novelty"></div>
-        <div><label>Format</label><input id="pPoids" type="number" min="1" style="width:90px"></div>
+        <div><label>Format</label><input id="pPoids" placeholder="Ex. 4 x 100 g" style="width:120px"></div>
         <div><label>Prix (€)</label><input id="pPrix" type="number" min="0" step="0.1" style="width:90px"></div>
         <button type="submit" class="btn small">Ajouter</button>
       </div>
@@ -293,7 +293,7 @@ function afficherPains() {
   donnees.pains.forEach((p) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td><input data-f="nom" data-id="${p.id}" value="${p.nom.replace(/"/g, "&quot;")}"></td>
-      <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" style="max-width:80px"></td>
+      <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" style="max-width:140px"></td>
       <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
       <td>
         <button class="btn small" data-psave="${p.id}">Enregistrer</button>
@@ -307,7 +307,7 @@ function afficherPains() {
     await api("/api/admin/pain", {
       id,
       nom: tr.querySelector('[data-f="nom"]').value,
-      poids: Number(tr.querySelector('[data-f="poids"]').value),
+      poids: tr.querySelector('[data-f="poids"]').value,
       prix: Number(tr.querySelector('[data-f="prix"]').value),
     });
     charger();
@@ -473,7 +473,7 @@ $("sEffacer").onclick = async () => {
 $("formPain").onsubmit = async (e) => {
   e.preventDefault();
   await api("/api/admin/pain", {
-    nom: $("pNom").value, poids: Number($("pPoids").value), prix: Number($("pPrix").value),
+    nom: $("pNom").value, poids: $("pPoids").value, prix: Number($("pPrix").value),
   });
   $("pNom").value = ""; $("pPoids").value = ""; $("pPrix").value = "";
   charger();
