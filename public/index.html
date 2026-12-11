@@ -76,18 +76,16 @@
 
 <div id="site" hidden>
   <header>
-    <h1>MADRE<span class="sous-titre-titre"> - Slow Food Studio - </span></h1>
-    
+    <h1>MADRE<span class="sous-titre-titre">Slow Food Studio</span></h1>
   </header>
   <main>
-    <p class="salutations">Bonjour <b id="prenomMembre"></b> — <button class="lien-deco" id="deco">Changer d'utilisateur</button></p>
+    <p class="salutations">Bonjour <b id="prenomMembre"></b><br><button class="lien-deco" id="deco">Changer d'utilisateur</button></p>
 
     <div id="specialMois"></div>
 
     <h2>Calendrier de la semaine</h2>
-    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection. Réservations fermées 2 jours avant chaque jour de retrait, à 21h.</p>
+    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection. MADRE les mettra de côté pour vous. Les réservations ferment 2 jours avant le retrait, à 21h.</p>
     <div id="grille" class="grille">Chargement…</div>
-    <p>Réservez vos pains pour la semaine, MADRE les mettra de côté pour vous.</p>
 
     <div class="selection">
       <h3>Votre sélection (<span id="nb">0</span>)</h3>
@@ -323,7 +321,7 @@ $("valider").onclick = async () => {
   }).join("");
   $("confirmation").innerHTML = `<div class="voile"><div class="confirmation">
     <h2>Réservation confirmée !</h2>
-    <p>Merci ${resultat.reservations[0].prenom}, vos pains seront mis de côté. Présentez-vous le jour indiqué.</p>
+    <p>Merci ${resultat.reservations[0].prenom}, MADRE vous contactera le jour indiqué.</p>
     <ul style="list-style:none;padding:0;margin:12px 0;text-align:left">${items}</ul>
     <button class="btn" id="fermerConf">Fermer</button>
   </div></div>`;
