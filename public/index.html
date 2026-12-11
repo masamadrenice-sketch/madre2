@@ -192,9 +192,20 @@ function afficherSpecial() {
     const p = painInfo(sp.painId);
     if (!p) continue;
     const dispo = sp.ouvert && sp.restants > 0;
-    const dansPanier = panier.some((x) => x.special && x.painId === sp.painId);
+    const dansPanier = panier.find((x) => x.special && x.painId === sp.painId);
+    const variations = donnees.pains.filter((x) => x.parent === sp.painId);
+    let sousRef;
+    if (variations.length) {
+      const sel = dansPanier ? dansPanier.variationId : variations[0].id;
+      const opts = variations.map((v) => `<option value="${v.id}" ${sel === v.id ? "selected" : ""}>${v.poids} — ${prixTxt(v)}</option>`).join("");
+      sousRef = `<div class="groupe-ligne" style="margin-top:4px">
+          <select data-specsel="${sp.painId}" ${dispo ? "" : "disabled"}>${opts}</select>
+        </div>`;
+    } else {
+      sousRef = `<p>${p.poids} — <b>${prixTxt(p)}</b></p>`;
+    }
     html += `<div class="special-ligne">
-      <div><h3>${p.nom}</h3><p>${p.poids} — <b>${prixTxt(p)}</b></p></div>
+      <div><h3>${p.nom}</h3>${sousRef}</div>
       <button class="btn" data-specbtn="${sp.painId}" ${dispo ? "" : "disabled"}>${sp.ouvert ? (dansPanier ? "Retirer" : "Ajouter") : "Fermé"}</button>
     </div>`;
   }
@@ -204,7 +215,10 @@ function afficherSpecial() {
     const painId = b.dataset.specbtn;
     const idx = panier.findIndex((x) => x.special && x.painId === painId);
     if (idx >= 0) panier.splice(idx, 1);
-    else panier.push({ special: true, painId, qte: 1 });
+    else {
+      const sel = c.querySelector(`[data-specsel="${painId}"]`);
+      panier.push({ special: true, painId, variationId: sel ? sel.value : null, qte: 1 });
+    }
     majPanier();
     afficherSpecial();
   });
@@ -287,8 +301,8 @@ function majPanier() {
     for (const item of panier) {
       let nom, quand;
       if (item.special) {
-        const p = painInfo(item.painId);
-        nom = p.nom; quand = "Spécial du mois (mardi)";
+        const p = painInfo(item.variationId || item.painId);
+        nom = nomComplet(p); quand = "Spécial du mois (mardi)";
       } else {
         const p = painInfo(item.painId || donnees.programme[item.jour][item.creneauIdx].painId);
         nom = nomComplet(p); quand = item.jour;
