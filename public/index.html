@@ -52,6 +52,10 @@
   .pain:disabled { opacity: 0.5; cursor: not-allowed; }
   .pain small { display: block; opacity: 0.7; font-size: 0.8rem; }
   .pain .prix { font-weight: bold; color: var(--marron); }
+  .pain.select-groupe { cursor: default; }
+  .pain select { font-family: inherit; font-size: 0.9rem; padding: 6px 8px; margin: 6px 0 0; border-radius: 8px; border: 1px solid var(--bordure); background: #fff; max-width: 100%; }
+  .groupe-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .groupe-ligne .btn { padding: 6px 14px; font-size: 0.8rem; border-radius: 14px; }
   .vide { font-style: italic; opacity: 0.55; font-size: 0.85rem; }
   .ferme-note { font-style: italic; opacity: 0.6; font-size: 0.8rem; margin-top: 4px; }
 
@@ -223,19 +227,57 @@ function afficherGrille() {
     if (!creneaux.length) {
       col.innerHTML += `<p class="vide">Pas de cuisson ce jour</p>`;
     } else {
+      // regrouper les créneaux par nom de pain (formats différents)
+      const groupes = [];
       creneaux.forEach((c, i) => {
         const p = painInfo(c.painId);
-        const b = document.createElement("button");
-        b.className = "pain";
-        b.disabled = !ouvert;
-        const sel = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
-        if (sel) b.classList.add("selectionne");
-        b.innerHTML = `<b>${p.nom}</b>
-          <small>${p.poids}</small>
-          <span class="prix">${prixTxt(p)}</span>`;
-        b.onclick = () => toggle(jour, i);
-        col.appendChild(b);
+        const g = groupes.find((x) => x.nom === p.nom);
+        if (g) g.items.push({ i, p });
+        else groupes.push({ nom: p.nom, items: [{ i, p }] });
       });
+      for (const g of groupes) {
+        if (g.items.length === 1) {
+          const { i, p } = g.items[0];
+          const b = document.createElement("button");
+          b.className = "pain";
+          b.disabled = !ouvert;
+          const sel = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+          if (sel) b.classList.add("selectionne");
+          b.innerHTML = `<b>${p.nom}</b>
+            <small>${p.poids}</small>
+            <span class="prix">${prixTxt(p)}</span>`;
+          b.onclick = () => toggle(jour, i);
+          col.appendChild(b);
+        } else {
+          // un seul cadre par nom, avec un déroulant des formats
+          const dansPanier = panier.find((x) => !x.special && x.jour === jour && g.items.some((it) => it.i === x.creneauIdx));
+          const div = document.createElement("div");
+          div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "");
+          const opts = g.items.map(({ i, p }) =>
+            `<option value="${i}" ${dansPanier && dansPanier.creneauIdx === i ? "selected" : ""}>${p.poids} — ${prixTxt(p)}</option>`).join("");
+          div.innerHTML = `<b>${g.nom}</b>
+            <div class="groupe-ligne">
+              <select data-jsel ${ouvert ? "" : "disabled"}>${opts}</select>
+              <span class="prix" data-jprix></span>
+              <button type="button" class="btn" data-jbtn ${ouvert ? "" : "disabled"}>${dansPanier ? "Retirer" : "Ajouter"}</button>
+            </div>`;
+          const sel = div.querySelector("[data-jsel]");
+          const majPrix = () => {
+            const it = g.items.find((x) => x.i === Number(sel.value));
+            div.querySelector("[data-jprix]").textContent = prixTxt(it.p);
+          };
+          sel.onchange = majPrix;
+          majPrix();
+          div.querySelector("[data-jbtn]").onclick = () => {
+            const idx = panier.findIndex((x) => !x.special && x.jour === jour && g.items.some((it) => it.i === x.creneauIdx));
+            if (idx >= 0) panier.splice(idx, 1);
+            else panier.push({ jour, creneauIdx: Number(sel.value), qte: 1 });
+            majPanier();
+            afficherGrille();
+          };
+          col.appendChild(div);
+        }
+      }
       if (!ouvert) col.innerHTML += `<p class="ferme-note">Réservations fermées (délai dépassé)</p>`;
     }
     $("grille").appendChild(col);
