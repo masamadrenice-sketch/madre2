@@ -134,7 +134,7 @@
       <tbody id="resBody"></tbody></table>
 
     <h2>Semaine terminée ?</h2>
-    <p class="sous-titre">Les réservations passent dans l'historique ; votre planning de cuissons est conservé.</p>
+    <p class="sous-titre">Les réservations passent dans l'historique ; les réservations passent dans l'historique, le planning repart à zéro et la semaine bascule sur le mardi suivant.</p>
     <button id="newWeek" class="btn ro">Démarrer une nouvelle semaine</button>
 
     </div>
@@ -244,7 +244,9 @@ function afficherJours() {
   for (const jour of donnees.jours) {
     const col = document.createElement("div");
     col.className = "bloc";
-    let html = `<h3>${jour} ${donnees.ouverts[jour] ? "" : '<span class="ferme-note">(réservations fermées)</span>'}</h3>`;
+    const MOIS_A = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    function dateTxtA(d) { if (!d) return ""; const x = new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))); return x.getDate() + " " + MOIS_A[x.getMonth()]; }
+    let html = `<h3>${jour}${donnees.dates[jour] ? ", " + dateTxtA(donnees.dates[jour]) : ""} ${donnees.ouverts[jour] ? "" : '<span class="ferme-note">(réservations fermées)</span>'}</h3>`;
     const creneaux = donnees.programme[jour] || [];
     if (!creneaux.length) html += `<p class="vide">Aucune cuisson programmée</p>`;
     creneaux.forEach((cr, i) => {
@@ -415,7 +417,7 @@ $("formMembre").onsubmit = async (e) => {
 };
 
 $("newWeek").onclick = async () => {
-  if (!confirm("Démarrer une nouvelle semaine ? Les réservations passeront dans l'historique.")) return;
+  if (!confirm("Démarrer une nouvelle semaine ? Les réservations passeront dans l'historique et le planning sera remis à zéro.")) return;
   await api("/api/admin/nouvelle-semaine", {});
   charger();
 };
