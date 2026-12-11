@@ -204,6 +204,10 @@ const server = http.createServer(async (req, res) => {
       programme, ouverts, dates: db.semaine,
       special: db.special ? { painId: db.special.painId, restants: specialRestants(), ouvert: ouvert("Mardi") } : null,
       mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee"),
+      monHistorique: db.historique
+        .filter((r) => r.membreId === m.id)
+        .sort((a, b) => (a.date < b.date ? 1 : -1)),
+      credit: Number(m.credit) || 0,
     });
   }
 
@@ -304,10 +308,10 @@ const server = http.createServer(async (req, res) => {
       return envoyer(res, 200, {
         pains: db.pains, jours: JOURS, programme, dates: db.semaine,
         ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
-        reservations: db.reservations,
+        reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r })),
         special: db.special ? { ...db.special, restants: specialRestants() } : null,
         membres: db.membres,
-        historique: db.historique.filter((r) => r.date >= limite14),
+        historique: db.historique.filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
       });
     }
 
@@ -374,6 +378,43 @@ const server = http.createServer(async (req, res) => {
       const r = db.reservations.find((x) => x.id === b.id);
       if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
       r.statut = b.statut;
+      sauver();
+      return envoyer(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/admin/reservation-reglee") {
+      const b = await lireBody(req);
+      let r = db.reservations.find((x) => x.id === b.id);
+      if (!r) r = db.historique.find((x) => x.id === b.id);
+      if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
+      const painRef = db.pains.find((x) => x.id === r.painId);
+      const montant = Math.round(((painRef ? painRef.prix : 0) * r.qte) * 100) / 100;
+      const m = db.membres.find((x) => x.id === r.membreId);
+      if (b.reglee && !r.reglee) {
+        // règlement automatique par crédit si le crédit du membre suffit
+        if (m && montant > 0 && (Number(m.credit) || 0) >= montant) {
+          m.credit = Math.round(((Number(m.credit) || 0) - montant) * 100) / 100;
+          r.payeParCredit = true;
+        } else {
+          r.payeParCredit = false;
+        }
+      } else if (!b.reglee && r.reglee) {
+        // décocher : rendre le crédit si la commande avait été réglée par crédit
+        if (r.payeParCredit && m) {
+          m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
+        }
+        r.payeParCredit = false;
+      }
+      r.reglee = !!b.reglee;
+      sauver();
+      return envoyer(res, 200, { ok: true, credit: m ? m.credit : 0, montant });
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/admin/membre-credit") {
+      const b = await lireBody(req);
+      const m = db.membres.find((x) => x.id === b.id);
+      if (!m) return envoyer(res, 404, { erreur: "Membre inconnu" });
+      m.credit = Math.max(0, Number(b.credit) || 0);
       sauver();
       return envoyer(res, 200, { ok: true });
     }
