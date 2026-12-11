@@ -227,57 +227,43 @@ function afficherGrille() {
     if (!creneaux.length) {
       col.innerHTML += `<p class="vide">Pas de cuisson ce jour</p>`;
     } else {
-      // regrouper les créneaux par nom de pain (formats différents)
-      const groupes = [];
       creneaux.forEach((c, i) => {
         const p = painInfo(c.painId);
-        const g = groupes.find((x) => x.nom === p.nom);
-        if (g) g.items.push({ i, p });
-        else groupes.push({ nom: p.nom, items: [{ i, p }] });
-      });
-      for (const g of groupes) {
-        if (g.items.length === 1) {
-          const { i, p } = g.items[0];
+        const opts = (p.options || []).filter(Boolean);
+        if (opts.length) {
+          const dansPanier = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+          const div = document.createElement("div");
+          div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "");
+          const liste = opts.map((op) => `<option value="${op}" ${dansPanier && dansPanier.option === op ? "selected" : ""}>${op}</option>`).join("");
+          div.innerHTML = `<b>${p.nom}</b>
+            <small>${p.poids}</small>
+            <div class="groupe-ligne">
+              <select data-osel ${ouvert ? "" : "disabled"}>${liste}</select>
+              <span class="prix">${prixTxt(p)}</span>
+              <button type="button" class="btn" data-obtn ${ouvert ? "" : "disabled"}>${dansPanier ? "Retirer" : "Ajouter"}</button>
+            </div>`;
+          const sel = div.querySelector("[data-osel]");
+          div.querySelector("[data-obtn]").onclick = () => {
+            const idx = panier.findIndex((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+            if (idx >= 0) panier.splice(idx, 1);
+            else panier.push({ jour, creneauIdx: i, option: sel.value, qte: 1 });
+            majPanier();
+            afficherGrille();
+          };
+          col.appendChild(div);
+        } else {
           const b = document.createElement("button");
           b.className = "pain";
           b.disabled = !ouvert;
-          const sel = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
-          if (sel) b.classList.add("selectionne");
+          const sel2 = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+          if (sel2) b.classList.add("selectionne");
           b.innerHTML = `<b>${p.nom}</b>
             <small>${p.poids}</small>
             <span class="prix">${prixTxt(p)}</span>`;
           b.onclick = () => toggle(jour, i);
           col.appendChild(b);
-        } else {
-          // un seul cadre par nom, avec un déroulant des formats
-          const dansPanier = panier.find((x) => !x.special && x.jour === jour && g.items.some((it) => it.i === x.creneauIdx));
-          const div = document.createElement("div");
-          div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "");
-          const opts = g.items.map(({ i, p }) =>
-            `<option value="${i}" ${dansPanier && dansPanier.creneauIdx === i ? "selected" : ""}>${p.poids} — ${prixTxt(p)}</option>`).join("");
-          div.innerHTML = `<b>${g.nom}</b>
-            <div class="groupe-ligne">
-              <select data-jsel ${ouvert ? "" : "disabled"}>${opts}</select>
-              <span class="prix" data-jprix></span>
-              <button type="button" class="btn" data-jbtn ${ouvert ? "" : "disabled"}>${dansPanier ? "Retirer" : "Ajouter"}</button>
-            </div>`;
-          const sel = div.querySelector("[data-jsel]");
-          const majPrix = () => {
-            const it = g.items.find((x) => x.i === Number(sel.value));
-            div.querySelector("[data-jprix]").textContent = prixTxt(it.p);
-          };
-          sel.onchange = majPrix;
-          majPrix();
-          div.querySelector("[data-jbtn]").onclick = () => {
-            const idx = panier.findIndex((x) => !x.special && x.jour === jour && g.items.some((it) => it.i === x.creneauIdx));
-            if (idx >= 0) panier.splice(idx, 1);
-            else panier.push({ jour, creneauIdx: Number(sel.value), qte: 1 });
-            majPanier();
-            afficherGrille();
-          };
-          col.appendChild(div);
         }
-      }
+      });
       if (!ouvert) col.innerHTML += `<p class="ferme-note">Réservations fermées (délai dépassé)</p>`;
     }
     $("grille").appendChild(col);
@@ -305,7 +291,7 @@ function majPanier() {
         nom = p.nom; quand = "Spécial du mois (mardi)";
       } else {
         const p = painInfo(donnees.programme[item.jour][item.creneauIdx].painId);
-        nom = p.nom; quand = item.jour;
+        nom = p.nom + (item.option ? " — " + item.option : ""); quand = item.jour;
       }
       const li = document.createElement("li");
       li.innerHTML = `<span><b>${nom}</b> — ${quand}</span>
@@ -349,7 +335,7 @@ function majHistorique() {
     const p = painInfo(r.painId);
     const li = document.createElement("li");
     li.className = "ligne-hist";
-    li.innerHTML = `<span><b>${p ? p.nom : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])}</span>
+    li.innerHTML = `<span><b>${p ? p.nom : ""}</b>${r.option ? " — " + r.option : ""} × ${r.qte} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])}</span>
       <span class="${r.reglee ? "reglee" : "non-reglee"}">${r.reglee ? (r.payeParCredit ? "Réglée (crédit)" : "Réglée") : "À régler"}</span>`;
     ul.appendChild(li);
   }
@@ -366,7 +352,7 @@ async function majMesRes() {
     const p = painInfo(r.painId);
     const ouvertRes = donnees.ouverts[r.special ? "Mardi" : r.jour];
     const li = document.createElement("li");
-    li.innerHTML = `<span><b>${p ? p.nom : ""}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])} · × ${r.qte}</span>
+    li.innerHTML = `<span><b>${p ? p.nom : ""}</b>${r.option ? " — " + r.option : ""} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])} · × ${r.qte}</span>
       <span class="qte">${ouvertRes ? `
         <button data-r="moins" data-id="${r.id}">−</button>
         <button data-r="plus" data-id="${r.id}">+</button>
@@ -417,7 +403,7 @@ $("valider").onclick = async () => {
   }
   const items = resultat.reservations.map((r) => {
     const p = painInfo(r.painId);
-    return `<li style="border:none"><b>${p ? p.nom : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois (mardi)" : r.jour}</li>`;
+    return `<li style="border:none"><b>${p ? p.nom : ""}</b>${r.option ? " — " + r.option : ""} × ${r.qte} — ${r.special ? "Spécial du mois (mardi)" : r.jour}</li>`;
   }).join("");
   $("confirmation").innerHTML = `<div class="voile"><div class="confirmation">
     <h2>Réservation confirmée !</h2>
