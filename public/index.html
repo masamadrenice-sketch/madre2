@@ -35,6 +35,7 @@
   .special-mois { background: var(--carte); border: 2px solid var(--marron); border-radius: 12px; padding: 18px; margin-bottom: 22px; text-align: center; }
   .special-mois h3 { color: var(--marron); font-size: 1.1rem; margin-bottom: 6px; }
   .special-mois .etiquette { display: inline-block; background: var(--marron); color: #fff; font-size: 0.75rem; letter-spacing: 1px; border-radius: 12px; padding: 3px 12px; margin-bottom: 8px; }
+  .special-mois .btn { padding: 7px 16px; font-size: 0.85rem; border-radius: 16px; margin-top: 6px; }
 
   .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
   .jour { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(107,74,47,0.08); }
@@ -124,7 +125,7 @@
 
 <script>
 let donnees = null;
-let panier = []; // { jour, creneauIdx, qte } ou { special: true, qte }
+let panier = []; // { jour, creneauIdx, qte } ou { special: true, painId, qte }
 let membre = null;
 
 const $ = (id) => document.getElementById(id);
@@ -174,23 +175,32 @@ function prixTxt(p) { return p.prix.toFixed(2).replace(".", ",") + " €"; }
 
 function afficherSpecial() {
   const c = $("specialMois");
-  if (!donnees.special) { c.innerHTML = ""; return; }
-  const p = painInfo(donnees.special.painId);
-  const dispo = donnees.special.ouvert && donnees.special.restants > 0;
-  c.innerHTML = `<div class="special-mois">
-    <span class="etiquette">SPÉCIAL DU MOIS</span>
-    <h3>${p.nom}</h3>
-    <p>${p.poids} — <b>${prixTxt(p)}</b></p>
-    <p style="font-size:0.85rem;opacity:0.75;margin-top:4px">Disponible chaque mardi</p>
-    <button class="btn" id="btnSpecial" ${dispo ? "" : "disabled"}>${donnees.special.ouvert ? "Ajouter à ma sélection" : "Réservations fermées"}</button>
-  </div>`;
-  const b = $("btnSpecial");
-  if (b && dispo) b.onclick = () => {
-    const idx = panier.findIndex((x) => x.special);
+  c.innerHTML = "";
+  if (!donnees.speciaux || !donnees.speciaux.length) return;
+  for (const sp of donnees.speciaux) {
+    const p = painInfo(sp.painId);
+    if (!p) continue;
+    const dispo = sp.ouvert && sp.restants > 0;
+    const dansPanier = panier.some((x) => x.special && x.painId === sp.painId);
+    const div = document.createElement("div");
+    div.className = "special-mois";
+    div.style.marginBottom = "14px";
+    div.innerHTML = `
+      <span class="etiquette">SPÉCIAL DU MOIS</span>
+      <h3>${p.nom}</h3>
+      <p>${p.poids} — <b>${prixTxt(p)}</b></p>
+      <p style="font-size:0.85rem;opacity:0.75;margin-top:4px">Disponible chaque mardi</p>
+      <button class="btn" data-specbtn="${sp.painId}" ${dispo ? "" : "disabled"}>${sp.ouvert ? (dansPanier ? "Retirer de ma sélection" : "Ajouter à ma sélection") : "Réservations fermées"}</button>`;
+    c.appendChild(div);
+  }
+  c.querySelectorAll("[data-specbtn]").forEach((b) => b.onclick = () => {
+    const painId = b.dataset.specbtn;
+    const idx = panier.findIndex((x) => x.special && x.painId === painId);
     if (idx >= 0) panier.splice(idx, 1);
-    else panier.push({ special: true, qte: 1 });
+    else panier.push({ special: true, painId, qte: 1 });
     majPanier();
-  };
+    afficherSpecial();
+  });
 }
 
 const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -247,7 +257,7 @@ function majPanier() {
     for (const item of panier) {
       let nom, quand;
       if (item.special) {
-        const p = painInfo(donnees.special.painId);
+        const p = painInfo(item.painId);
         nom = p.nom; quand = "Spécial du mois (mardi)";
       } else {
         const p = painInfo(donnees.programme[item.jour][item.creneauIdx].painId);
