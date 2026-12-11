@@ -98,17 +98,17 @@
       </div>
     </form>
 
-    <h2>Spécial du mois</h2>
-    <p class="sous-titre">Le pain choisi apparaît tous les mardis sur le site des membres, dans l'encadré « Spécial du mois ».</p>
+    <h2>Spéciaux du mois</h2>
+    <p class="sous-titre">Les pains choisis apparaissent tous les mardis sur le site des membres, dans l'encadré « Spéciaux du mois ». Ajoutez-en autant que vous voulez.</p>
     <form class="bloc" id="formSpecial">
       <div class="ligne">
         <div><label>Pain</label><select id="sPain"></select></div>
         <div><label>Quantité</label><input id="sCap" type="number" min="1" value="15" style="width:80px"></div>
-        <button type="submit" class="btn small">Définir</button>
-        <button type="button" id="sEffacer" class="btn small ro">Retirer le spécial</button>
+        <button type="submit" class="btn small">Ajouter / mettre à jour</button>
+        <button type="button" id="sEffacer" class="btn small ro">Tout retirer</button>
       </div>
-      <p id="specialActuel" class="sous-titre" style="margin:10px 0 0"></p>
     </form>
+    <table id="tblSpec"><thead><tr><th>Pain</th><th>Quantité</th><th>Restants</th><th></th></tr></thead><tbody id="specBody"></tbody></table>
 
     </div>
 
@@ -240,7 +240,6 @@ function remplirSelects() {
     $("aPain").add(new Option(p.nom + " (" + prixTxt(p.prix) + ")", p.id));
     $("sPain").add(new Option(p.nom, p.id));
   });
-  if (donnees.special) $("sPain").value = donnees.special.painId;
 }
 
 function afficherJours() {
@@ -281,10 +280,22 @@ function afficherJours() {
 }
 
 function afficherSpecial() {
-  $("specialActuel").innerHTML = donnees.special
-    ? `Spécial actuel : <b>${painNom(donnees.special.painId)}</b> — ${donnees.special.restants} restants sur ${donnees.special.capacite}`
-    : "Aucun spécial du mois défini pour l'instant.";
-  $("sCap").value = donnees.special ? donnees.special.capacite : 15;
+  const t = $("specBody");
+  t.innerHTML = "";
+  if (!donnees.speciaux || !donnees.speciaux.length) {
+    t.innerHTML = `<tr><td colspan="4" class="vide">Aucun spécial du mois défini pour l'instant</td></tr>`;
+    return;
+  }
+  for (const sp of donnees.speciaux) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${painNom(sp.painId)}</b></td><td>${sp.capacite}</td><td>${sp.restants}</td>
+      <td><button class="btn small ro" data-specsuppr="${sp.painId}">Retirer</button></td>`;
+    t.appendChild(tr);
+  }
+  t.querySelectorAll("[data-specsuppr]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/special-suppr", { painId: b.dataset.specsuppr });
+    charger();
+  });
 }
 
 function afficherPains() {
