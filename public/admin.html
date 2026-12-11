@@ -325,18 +325,23 @@ function afficherPains() {
     }
   }
   t.querySelectorAll("[data-psave]").forEach((b) => b.onclick = async () => {
-    const id = b.dataset.psave;
     const tr = b.closest("tr");
-    await api("/api/admin/pain", {
-      id,
-      nom: tr.querySelector('[data-f="nom"]').value,
-      poids: tr.querySelector('[data-f="poids"]').value,
-      prix: Number(tr.querySelector('[data-f="prix"]').value),
-    });
+    // enregistrer la référence puis toutes ses lignes de variation
+    const lignes = [tr];
+    let el = tr.nextElementSibling;
+    while (el && el.dataset.pvarrow) { lignes.push(el); el = el.nextElementSibling; }
+    for (const ligne of lignes) {
+      await api("/api/admin/pain", {
+        id: ligne.querySelector('[data-f="nom"]').dataset.id,
+        nom: ligne.querySelector('[data-f="nom"]').value,
+        poids: ligne.querySelector('[data-f="poids"]').value,
+        prix: Number(ligne.querySelector('[data-f="prix"]').value),
+      });
+    }
     charger();
   });
   t.querySelectorAll("[data-pdel]").forEach((b) => b.onclick = async () => {
-    if (!confirm("Supprimer cette référence ? Elle disparaîtra aussi du planning.")) return;
+    if (!confirm("Supprimer cette référence ? Ses variations et créneaux du planning disparaîtront aussi.")) return;
     await api("/api/admin/pain-suppr", { id: b.dataset.pdel });
     charger();
   });
@@ -351,13 +356,13 @@ function afficherPains() {
 
 function lignePain(p, variation) {
   const tr = document.createElement("tr");
-  if (variation) tr.style.background = "var(--beige)";
+  if (variation) { tr.style.background = "var(--beige)"; tr.dataset.pvarrow = "1"; tr.dataset.pid = p.id; }
   tr.innerHTML = `<td style="${variation ? "padding-left:34px" : ""}">${variation ? "↳ " : ""}<input data-f="nom" data-id="${p.id}" value="${p.nom.replace(/"/g, "&quot;")}"></td>
       <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" placeholder="${variation ? "Format ou garniture" : ""}" style="max-width:140px"></td>
       <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
       <td>
-        <button class="btn small" data-psave="${p.id}">Enregistrer</button>
-        ${variation ? "" : `<button class="btn small" data-pvar="${p.id}">Varier</button>`}
+        ${variation ? "" : `<button class="btn small" data-psave="${p.id}">Enregistrer</button>
+        <button class="btn small" data-pvar="${p.id}">Varier</button>`}
         <button class="btn small ro" data-pdel="${p.id}">Supprimer</button>
       </td>`;
   return tr;
