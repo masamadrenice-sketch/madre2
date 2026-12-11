@@ -114,18 +114,17 @@
 
     <div class="contenu-onglet" id="ong-pains">
     <h2>Références pains</h2>
-    <p class="sous-titre">Modifiez les noms, formats, prix. Ces valeurs sont visibles par vos membres ; les quantités ne le sont pas.</p>
+    <p class="sous-titre">Modifiez les noms, formats, prix. « Varier » crée une sous-référence (format ou garniture) affichée en menu déroulant chez vos membres. Ces valeurs sont visibles par vos membres ; les quantités ne le sont pas.</p>
     <form class="bloc" id="formPain">
       <h3>Nouvelle référence</h3>
       <div class="ligne">
         <div><label>Nom</label><input id="pNom" placeholder="Ex. Pain novelty"></div>
         <div><label>Format</label><input id="pPoids" placeholder="Ex. 4 x 100 g" style="width:120px"></div>
         <div><label>Prix (€)</label><input id="pPrix" type="number" min="0" step="0.1" style="width:90px"></div>
-        <div><label>Variation de</label><select id="pParent"></select></div>
         <button type="submit" class="btn small">Ajouter</button>
       </div>
     </form>
-    <table id="tblP"><thead><tr><th>Nom</th><th>Format</th><th>Prix (€)</th><th>Variation de</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
+    <table id="tblP"><thead><tr><th>Nom</th><th>Format</th><th>Prix (€)</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
 
     </div>
 
@@ -237,14 +236,9 @@ function remplirSelects() {
   }
   $("aPain").innerHTML = "";
   $("sPain").innerHTML = "";
-  $("pParent").innerHTML = "";
-  $("pParent").add(new Option("— (référence principale)", ""));
-  const parents = parentsPains();
-  parents.forEach((pp) => $("pParent").add(new Option(pp.nom, pp.id)));
-  donnees.pains.forEach((p) => {
-    const lib = p.parent ? "   → " + p.poids + " — " + prixTxt(p.prix) : p.nom + " (" + prixTxt(p.prix) + ")";
-    $("aPain").add(new Option(lib, p.id));
-    if (!p.parent) $("sPain").add(new Option(p.nom, p.id));
+  parentsPains().forEach((p) => {
+    $("aPain").add(new Option(p.nom + " (" + prixTxt(p.prix) + ")", p.id));
+    $("sPain").add(new Option(p.nom, p.id));
   });
 }
 
@@ -315,18 +309,17 @@ function nomPainComplet(id) {
 function afficherPains() {
   const t = $("painsBody");
   t.innerHTML = "";
-  donnees.pains.forEach((p) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td><input data-f="nom" data-id="${p.id}" value="${p.nom.replace(/"/g, "&quot;")}"></td>
-      <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" style="max-width:140px"></td>
-      <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
-      <td><select data-f="parent" data-id="${p.id}" style="max-width:160px"><option value="">—</option>${parentsPains().map((pp) => `<option value="${pp.id}" ${p.parent === pp.id ? "selected" : ""}>${pp.nom}</option>`).join("")}</select></td>
-      <td>
-        <button class="btn small" data-psave="${p.id}">Enregistrer</button>
-        <button class="btn small ro" data-pdel="${p.id}">Supprimer</button>
-      </td>`;
-    t.appendChild(tr);
-  });
+  const parents = parentsPains();
+  if (!parents.length) {
+    t.innerHTML = `<tr><td colspan="4" class="vide">Aucune référence pour l'instant</td></tr>`;
+    return;
+  }
+  for (const p of parents) {
+    t.appendChild(lignePain(p, false));
+    for (const v of donnees.pains.filter((x) => x.parent === p.id)) {
+      t.appendChild(lignePain(v, true));
+    }
+  }
   t.querySelectorAll("[data-psave]").forEach((b) => b.onclick = async () => {
     const id = b.dataset.psave;
     const tr = b.closest("tr");
@@ -335,7 +328,6 @@ function afficherPains() {
       nom: tr.querySelector('[data-f="nom"]').value,
       poids: tr.querySelector('[data-f="poids"]').value,
       prix: Number(tr.querySelector('[data-f="prix"]').value),
-      parent: tr.querySelector('[data-f="parent"]').value || null,
     });
     charger();
   });
@@ -344,6 +336,27 @@ function afficherPains() {
     await api("/api/admin/pain-suppr", { id: b.dataset.pdel });
     charger();
   });
+  t.querySelectorAll("[data-pvar]").forEach((b) => b.onclick = async () => {
+    const p = donnees.pains.find((x) => x.id === b.dataset.pvar);
+    await api("/api/admin/pain", {
+      nom: p.nom, poids: "", prix: p.prix, parent: p.id,
+    });
+    charger();
+  });
+}
+
+function lignePain(p, variation) {
+  const tr = document.createElement("tr");
+  if (variation) tr.style.background = "var(--beige)";
+  tr.innerHTML = `<td style="${variation ? "padding-left:34px" : ""}">${variation ? "↳ " : ""}<input data-f="nom" data-id="${p.id}" value="${p.nom.replace(/"/g, "&quot;")}"></td>
+      <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" placeholder="${variation ? "Format ou garniture" : ""}" style="max-width:140px"></td>
+      <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
+      <td>
+        <button class="btn small" data-psave="${p.id}">Enregistrer</button>
+        ${variation ? "" : `<button class="btn small" data-pvar="${p.id}">Varier</button>`}
+        <button class="btn small ro" data-pdel="${p.id}">Supprimer</button>
+      </td>`;
+  return tr;
 }
 
 const STATUTS = { confirmee: "Confirmée", retiree: "Retirée", annulee: "Annulée" };
@@ -501,7 +514,6 @@ $("formPain").onsubmit = async (e) => {
   e.preventDefault();
   await api("/api/admin/pain", {
     nom: $("pNom").value, poids: $("pPoids").value, prix: Number($("pPrix").value),
-    parent: $("pParent").value || null,
   });
   $("pNom").value = ""; $("pPoids").value = ""; $("pPrix").value = "";
   charger();
