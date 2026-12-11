@@ -115,6 +115,11 @@ function restants(jour, creneauIdx) {
   if (!c) return 0;
   return Math.max(0, c.capacite - reserves(jour, creneauIdx));
 }
+function normaliserOptions(v) {
+  const arr = Array.isArray(v) ? v : String(v == null ? "" : v).split(",");
+  return arr.map((x) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 12);
+}
+
 function specialRestants(painId) {
   const sp = db.speciaux.find((x) => x.painId === painId);
   if (!sp) return 0;
@@ -180,7 +185,7 @@ function ouvert(jour) {
 }
 
 function painsPublics() {
-  return db.pains.map((p) => ({ id: p.id, nom: p.nom, poids: p.poids, prix: p.prix }));
+  return db.pains.map((p) => ({ id: p.id, nom: p.nom, poids: p.poids, prix: p.prix, options: Array.isArray(p.options) ? p.options : [] }));
 }
 
 /* ---------- API ---------- */
@@ -287,6 +292,7 @@ const server = http.createServer(async (req, res) => {
         nouvelles.push({
           id: crypto.randomUUID(), nom: membre.nom, prenom, membreId: membre.id,
           jour: item.jour, creneauIdx: item.creneauIdx, painId: db.programme[item.jour][item.creneauIdx].painId,
+          option: String(item.option || "").trim().slice(0, 40),
           qte, statut: "confirmee", date: new Date().toISOString(),
         });
       }
@@ -351,12 +357,13 @@ const server = http.createServer(async (req, res) => {
       if (!nom) return envoyer(res, 400, { erreur: "Nom requis" });
       const poids = String(b.poids == null ? "" : b.poids).trim().slice(0, 40) || "—";
       const prix = Math.max(0, Number(b.prix) || 0);
+      const options = normaliserOptions(b.options);
       if (b.id) {
         const p = db.pains.find((x) => x.id === b.id);
         if (!p) return envoyer(res, 404, { erreur: "Pain inconnu" });
-        p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix;
+        p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix; p.options = options;
       } else {
-        db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix });
+        db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix, options });
       }
       sauver();
       return envoyer(res, 200, { ok: true });
