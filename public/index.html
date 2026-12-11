@@ -60,6 +60,16 @@
   .confirmation { background: var(--carte); border: 2px solid var(--marron); border-radius: 12px; padding: 28px 22px; text-align: center; max-width: 420px; width: 100%; }
   .confirmation h2 { margin: 0 0 8px; }
   .lien-deco { background: none; border: none; color: var(--marron-clair); cursor: pointer; font-family: inherit; font-size: 0.85rem; text-decoration: underline; }
+  .onglets-perso { display: flex; gap: 6px; margin-top: 30px; border-bottom: 2px solid var(--bordure); }
+  .onglet-perso { background: none; border: none; border-bottom: 3px solid transparent; color: var(--marron-clair); cursor: pointer;
+                  font-family: inherit; font-size: 1rem; padding: 10px 14px; margin-bottom: -2px; }
+  .onglet-perso.actif { color: var(--marron); font-weight: bold; border-bottom-color: var(--marron); }
+  .contenu-perso { display: none; }
+  .contenu-perso.actif { display: block; }
+  .credit { background: var(--carte); border: 1px solid var(--bordure); border-radius: 10px; padding: 10px 14px; margin: 14px 0; font-size: 0.95rem; }
+  .reglee { font-weight: bold; color: #3d5a2f; }
+  .non-reglee { opacity: 0.5; font-style: italic; }
+  .ligne-hist { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--bordure); }
   .salutations { text-align: center; margin-bottom: 18px; opacity: 0.9; }
   footer { text-align: center; padding: 26px 16px; font-size: 0.85rem; opacity: 0.7; }
 </style>
@@ -94,10 +104,17 @@
       <div id="erreur"></div>
     </div>
 
-    <div class="mes-res">
-      <h2>Mes réservations</h2>
-      <p class="sous-titre">Vous pouvez ajuster ou annuler vos réservations tant que le délai est ouvert.</p>
-      <ul id="mesRes" style="list-style:none;margin-top:12px;"></ul>
+    <nav class="onglets-perso">
+      <button class="onglet-perso actif" data-p="commandes">Commandes</button>
+      <button class="onglet-perso" data-p="historique">Historique</button>
+    </nav>
+    <div class="contenu-perso actif" id="perso-commandes">
+      <p class="sous-titre" style="margin-top:14px">Vous pouvez ajuster ou annuler vos commandes tant que le délai est ouvert.</p>
+      <ul id="mesRes" style="list-style:none;"></ul>
+    </div>
+    <div class="contenu-perso" id="perso-historique">
+      <div id="credit"></div>
+      <ul id="monHist" style="list-style:none;"></ul>
     </div>
   </main>
   <footer>MADRE — pains sur levain, réservation gratuite, livré chez vous.</footer>
@@ -138,6 +155,7 @@ function ouvrirSite() {
   afficherGrille();
   majPanier();
   majMesRes();
+  majHistorique();
 }
 
 function montrerPorte() {
@@ -255,6 +273,34 @@ function majPanier() {
   $("valider").disabled = !panier.length;
 }
 
+document.querySelectorAll(".onglet-perso").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".onglet-perso").forEach((x) => x.classList.remove("actif"));
+  document.querySelectorAll(".contenu-perso").forEach((x) => x.classList.remove("actif"));
+  b.classList.add("actif");
+  $("perso-" + b.dataset.p).classList.add("actif");
+});
+
+function majHistorique() {
+  const c = $("credit");
+  if (donnees.credit > 0) {
+    c.innerHTML = `<div class="credit">Votre crédit : <b>${donnees.credit.toFixed(2).replace(".", ",")} €</b> — il sera déduit de vos prochaines commandes.</div>`;
+  } else { c.innerHTML = ""; }
+  const ul = $("monHist");
+  if (!donnees.monHistorique || !donnees.monHistorique.length) {
+    ul.innerHTML = `<li style="border:none;opacity:0.6;font-style:italic">Aucune commande passée pour l'instant.</li>`;
+    return;
+  }
+  ul.innerHTML = "";
+  for (const r of donnees.monHistorique) {
+    const p = painInfo(r.painId);
+    const li = document.createElement("li");
+    li.className = "ligne-hist";
+    li.innerHTML = `<span><b>${p ? p.nom : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])}</span>
+      <span class="${r.reglee ? "reglee" : "non-reglee"}">${r.reglee ? (r.payeParCredit ? "Réglée (crédit)" : "Réglée") : "À régler"}</span>`;
+    ul.appendChild(li);
+  }
+}
+
 async function majMesRes() {
   const ul = $("mesRes");
   if (!donnees.mesReservations || !donnees.mesReservations.length) {
@@ -299,7 +345,7 @@ async function rafraichir() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code: membre.code }),
   });
-  if (r.ok) { donnees = await r.json(); afficherSpecial(); afficherGrille(); majPanier(); majMesRes(); }
+  if (r.ok) { donnees = await r.json(); afficherSpecial(); afficherGrille(); majPanier(); majMesRes(); majHistorique(); }
 }
 
 $("valider").onclick = async () => {
