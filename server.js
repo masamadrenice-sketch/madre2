@@ -115,11 +115,6 @@ function restants(jour, creneauIdx) {
   if (!c) return 0;
   return Math.max(0, c.capacite - reserves(jour, creneauIdx));
 }
-function normaliserOptions(v) {
-  const arr = Array.isArray(v) ? v : String(v == null ? "" : v).split(",");
-  return arr.map((x) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 12);
-}
-
 function specialRestants(painId) {
   const sp = db.speciaux.find((x) => x.painId === painId);
   if (!sp) return 0;
@@ -185,7 +180,7 @@ function ouvert(jour) {
 }
 
 function painsPublics() {
-  return db.pains.map((p) => ({ id: p.id, nom: p.nom, poids: p.poids, prix: p.prix, options: Array.isArray(p.options) ? p.options : [] }));
+  return db.pains.map((p) => ({ id: p.id, nom: p.nom, poids: p.poids, prix: p.prix, parent: p.parent || null }));
 }
 
 /* ---------- API ---------- */
@@ -284,15 +279,20 @@ const server = http.createServer(async (req, res) => {
           qte, statut: "confirmee", date: new Date().toISOString(),
         });
       } else {
-        const s = restants(item.jour, item.creneauIdx);
         if (!db.programme[item.jour] || !(db.programme[item.jour] || [])[item.creneauIdx])
           return envoyer(res, 400, { erreur: "Créneau inconnu" });
+        const s = restants(item.jour, item.creneauIdx);
         if (!ouvert(item.jour)) return envoyer(res, 409, { erreur: `Réservations fermées pour ${item.jour}` });
         if (qte > s) return envoyer(res, 409, { erreur: `Plus assez de ${item.painNom || "ce pain"} pour ${item.jour}` });
+        const creneau = db.programme[item.jour][item.creneauIdx];
+        let pid = creneau.painId;
+        if (item.painId) {
+          const ref = db.pains.find((x) => x.id === item.painId);
+          if (ref && (ref.id === creneau.painId || ref.parent === creneau.painId)) pid = ref.id;
+        }
         nouvelles.push({
           id: crypto.randomUUID(), nom: membre.nom, prenom, membreId: membre.id,
-          jour: item.jour, creneauIdx: item.creneauIdx, painId: db.programme[item.jour][item.creneauIdx].painId,
-          option: String(item.option || "").trim().slice(0, 40),
+          jour: item.jour, creneauIdx: item.creneauIdx, painId: pid,
           qte, statut: "confirmee", date: new Date().toISOString(),
         });
       }
@@ -357,20 +357,26 @@ const server = http.createServer(async (req, res) => {
       if (!nom) return envoyer(res, 400, { erreur: "Nom requis" });
       const poids = String(b.poids == null ? "" : b.poids).trim().slice(0, 40) || "—";
       const prix = Math.max(0, Number(b.prix) || 0);
-      const options = normaliserOptions(b.options);
+      let parent = null;
+      if (b.parent) {
+        const pp = db.pains.find((x) => x.id === b.parent && !x.parent);
+        if (!pp) return envoyer(res, 400, { erreur: "Référence parente inconnue" });
+        parent = pp.id;
+      }
       if (b.id) {
         const p = db.pains.find((x) => x.id === b.id);
         if (!p) return envoyer(res, 404, { erreur: "Pain inconnu" });
-        p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix; p.options = options;
+        if (parent === p.id) return envoyer(res, 400, { erreur: "Une référence ne peut pas être sa propre variation" });
+        p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix; p.parent = parent;
       } else {
-        db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix, options });
+        db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix, parent });
       }
       sauver();
       return envoyer(res, 200, { ok: true });
     }
     if (req.method === "POST" && url.pathname === "/api/admin/pain-suppr") {
       const b = await lireBody(req);
-      db.pains = db.pains.filter((p) => p.id !== b.id);
+      db.pains = db.pains.filter((p) => p.id !== b.id && p.parent !== b.id);
       for (const j of JOURS) db.programme[j] = (db.programme[j] || []).filter((c) => c.painId !== b.id);
       db.speciaux = db.speciaux.filter((x) => x.painId !== b.id);
       sauver();
