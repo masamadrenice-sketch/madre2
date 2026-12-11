@@ -12,7 +12,9 @@ const path = require("path");
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "madre";
-const DATA_FILE = path.join(__dirname, "data.json");
+// Données persistantes : sur Render, définir DATA_FILE=/data/data.json
+// (le disque persistant est monté sur /data) pour survivre aux déploiements.
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
 
 const JOURS = ["Mardi", "Jeudi", "Samedi"];
 
