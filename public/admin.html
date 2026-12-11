@@ -159,7 +159,7 @@
     </div>
 
     <div class="contenu-onglet" id="ong-membres">
-    <h2>Membres</h2>
+    <h2>Membres <span id="nbMembres" style="font-size:0.75em;color:var(--marron-clair)"></span></h2>
     <p class="sous-titre">Créez un code à 6 caractères (chiffres ou lettres, sans accent) par membre.</p>
     <form class="bloc" id="formMembre">
       <div class="ligne">
@@ -488,6 +488,8 @@ document.querySelectorAll("[data-tri]").forEach((th) => th.onclick = () => {
 function afficherMembres() {
   const t = $("membresBody");
   t.innerHTML = "";
+  $("nbMembres") && ($("nbMembres").textContent = donnees.membres.length ? "— " + donnees.membres.length + " membre" + (donnees.membres.length > 1 ? "s" : "") : "");
+  donnees.membres.sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr", { sensitivity: "base" }));
   if (!donnees.membres.length) {
     t.innerHTML = `<tr><td colspan="3" class="vide">Aucun membre pour l'instant</td></tr>`;
     return;
