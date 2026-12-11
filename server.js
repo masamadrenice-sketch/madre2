@@ -115,11 +115,16 @@ function restants(jour, creneauIdx) {
   if (!c) return 0;
   return Math.max(0, c.capacite - reserves(jour, creneauIdx));
 }
+function baseSpeciale(painId) {
+  const p = db.pains.find((x) => x.id === painId);
+  return p && p.parent ? p.parent : painId;
+}
+
 function specialRestants(painId) {
   const sp = db.speciaux.find((x) => x.painId === painId);
   if (!sp) return 0;
   const res = db.reservations
-    .filter((r) => r.special && r.painId === painId && r.statut === "confirmee")
+    .filter((r) => r.special && r.statut === "confirmee" && baseSpeciale(r.painId) === painId)
     .reduce((s, r) => s + r.qte, 0);
   return Math.max(0, sp.capacite - res);
 }
@@ -238,10 +243,11 @@ const server = http.createServer(async (req, res) => {
     if (!ouvert(jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
     const qte = Math.max(1, Math.min(5, Number(b.qte) || 1));
     if (r.special) {
-      const sp = db.speciaux.find((x) => x.painId === r.painId);
+      const base = baseSpeciale(r.painId);
+      const sp = db.speciaux.find((x) => x.painId === base);
       const cap = sp ? sp.capacite : 0;
       const autres = db.reservations
-        .filter((x) => x.special && x.painId === r.painId && x.statut === "confirmee" && x.id !== r.id)
+        .filter((x) => x.special && baseSpeciale(x.painId) === base && x.statut === "confirmee" && x.id !== r.id)
         .reduce((sum, x) => sum + x.qte, 0);
       if (qte > Math.max(0, cap - autres))
         return envoyer(res, 409, { erreur: "Spécial du mois complet" });
@@ -273,9 +279,14 @@ const server = http.createServer(async (req, res) => {
         if (!sp) return envoyer(res, 400, { erreur: "Spécial du mois inconnu" });
         if (!ouvert("Mardi")) return envoyer(res, 409, { erreur: "Réservations fermées pour les spéciaux du mois" });
         if (qte > specialRestants(item.painId)) return envoyer(res, 409, { erreur: "Spécial du mois complet" });
+        let pid = sp.painId;
+        if (item.variationId) {
+          const ref = db.pains.find((x) => x.id === item.variationId);
+          if (ref && ref.parent === sp.painId) pid = ref.id;
+        }
         nouvelles.push({
           id: crypto.randomUUID(), nom: membre.nom, prenom, membreId: membre.id,
-          jour: "Mardi", special: true, painId: item.painId,
+          jour: "Mardi", special: true, painId: pid,
           qte, statut: "confirmee", date: new Date().toISOString(),
         });
       } else {
