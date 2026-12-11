@@ -197,7 +197,7 @@ function afficherSpecial() {
     let sousRef;
     if (variations.length) {
       const sel = dansPanier ? dansPanier.variationId : variations[0].id;
-      const opts = variations.map((v) => `<option value="${v.id}" ${sel === v.id ? "selected" : ""}>${v.poids} — ${prixTxt(v)}</option>`).join("");
+      const opts = variations.map((v) => `<option value="${v.id}" ${sel === v.id ? "selected" : ""}>${v.nom}${v.poids ? " — " + v.poids : ""} — ${prixTxt(v)}</option>`).join("");
       sousRef = `<div class="groupe-ligne" style="margin-top:4px">
           <select data-specsel="${sp.painId}" ${dispo ? "" : "disabled"}>${opts}</select>
         </div>`;
@@ -250,7 +250,7 @@ function afficherGrille() {
           const dansPanier = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i);
           const div = document.createElement("div");
           div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "");
-          const liste = variations.map((v) => `<option value="${v.id}" ${dansPanier && dansPanier.painId === v.id ? "selected" : ""}>${v.poids} — ${prixTxt(v)}</option>`).join("");
+          const liste = variations.map((v) => `<option value="${v.id}" ${dansPanier && dansPanier.painId === v.id ? "selected" : ""}>${v.nom}${v.poids ? " — " + v.poids : ""} — ${prixTxt(v)}</option>`).join("");
           div.innerHTML = `<b>${p.nom}</b>
             <div class="groupe-ligne">
               <select data-vsel ${ouvert ? "" : "disabled"}>${liste}</select>
