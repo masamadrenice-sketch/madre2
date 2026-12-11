@@ -343,7 +343,7 @@ const server = http.createServer(async (req, res) => {
       const b = await lireBody(req);
       const nom = String(b.nom || "").trim();
       if (!nom) return envoyer(res, 400, { erreur: "Nom requis" });
-      const poids = Math.max(1, Number(b.poids) || 1);
+      const poids = String(b.poids == null ? "" : b.poids).trim().slice(0, 40) || "—";
       const prix = Math.max(0, Number(b.prix) || 0);
       if (b.id) {
         const p = db.pains.find((x) => x.id === b.id);
