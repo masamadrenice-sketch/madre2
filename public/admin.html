@@ -141,7 +141,7 @@
 
     <div class="contenu-onglet" id="ong-historique">
     <h2>Historique (2 dernières semaines)</h2>
-    <table><thead><tr><th>Date</th><th>Prénom</th><th>Membre</th><th>Pain</th><th>Jour</th><th>Qté</th><th>Statut</th></tr></thead>
+    <table><thead><tr><th>Date</th><th>Prénom</th><th>Membre</th><th>Pain</th><th>Jour</th><th>Qté</th><th>Statut</th><th>Règlement</th></tr></thead>
       <tbody id="histBody"></tbody></table>
 
     </div>
@@ -157,7 +157,7 @@
       </div>
       <div id="errMembre"></div>
     </form>
-    <table><thead><tr><th>Nom</th><th>Code</th><th></th></tr></thead><tbody id="membresBody"></tbody></table>
+    <table><thead><tr><th>Nom</th><th>Code</th><th>Crédit (€)</th><th></th></tr></thead><tbody id="membresBody"></tbody></table>
 
     </div>
   </div>
@@ -330,7 +330,8 @@ function afficherRes() {
       <td>${r.special ? "Mardi" : r.jour}</td><td>${r.qte}</td>
       <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
       <td>${r.statut === "confirmee" ? `<button class="btn small" data-retiree="${r.id}">Retirée</button>
-        <button class="btn small ro" data-annulee="${r.id}">Annuler</button>` : ""}</td>`;
+        <button class="btn small ro" data-annulee="${r.id}">Annuler</button>` : ""}
+        <button class="btn small" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
     t.appendChild(tr);
   }
   t.querySelectorAll("[data-retiree]").forEach((b) => b.onclick = async () => {
@@ -341,13 +342,18 @@ function afficherRes() {
     await api("/api/admin/reservation-statut", { id: b.dataset.annulee, statut: "annulee" });
     charger();
   });
+  t.querySelectorAll("[data-reglee]").forEach((b) => b.onclick = async () => {
+    const r = donnees.reservations.find((x) => x.id === b.dataset.reglee);
+    await api("/api/admin/reservation-reglee", { id: b.dataset.reglee, reglee: !r.reglee });
+    charger();
+  });
 }
 
 function afficherHist() {
   const t = $("histBody");
   t.innerHTML = "";
   if (!donnees.historique.length) {
-    t.innerHTML = `<tr><td colspan="7" class="vide">Pas d'historique récent</td></tr>`;
+    t.innerHTML = `<tr><td colspan="8" class="vide">Pas d'historique récent</td></tr>`;
     return;
   }
   for (const r of [...donnees.historique].reverse()) {
@@ -355,9 +361,15 @@ function afficherHist() {
     tr.innerHTML = `<td>${dateTxt(r.date)}</td><td>${r.prenom || "—"}</td><td>${r.nom}</td>
       <td>${r.special ? "Spécial : " : ""}${painNom(r.painId)}</td>
       <td>${r.special ? "Mardi" : r.jour}</td><td>${r.qte}</td>
-      <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>`;
+      <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
+      <td><button class="btn small" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
     t.appendChild(tr);
   }
+  t.querySelectorAll("[data-hreglee]").forEach((b) => b.onclick = async () => {
+    const r = donnees.historique.find((x) => x.id === b.dataset.hreglee);
+    await api("/api/admin/reservation-reglee", { id: b.dataset.hreglee, reglee: !r.reglee });
+    charger();
+  });
 }
 
 function afficherMembres() {
@@ -369,12 +381,19 @@ function afficherMembres() {
   }
   for (const m of donnees.membres) {
     const tr = document.createElement("tr");
+    const c = Number(m.credit) || 0;
     tr.innerHTML = `<td><b>${m.nom}</b></td><td>${m.code}</td>
+      <td><input type="number" min="0" step="0.1" value="${c}" data-cinpt="${m.id}" style="width:80px"> <button class="btn small" data-cok="${m.id}">OK</button></td>
       <td><button class="btn small ro" data-msuppr="${m.id}">Supprimer</button></td>`;
     t.appendChild(tr);
   }
   t.querySelectorAll("[data-msuppr]").forEach((b) => b.onclick = async () => {
     await api("/api/admin/membre-suppr", { id: b.dataset.msuppr });
+    charger();
+  });
+  t.querySelectorAll("[data-cok]").forEach((b) => b.onclick = async () => {
+    const inp = t.querySelector(`[data-cinpt="${b.dataset.cok}"]`);
+    await api("/api/admin/membre-credit", { id: b.dataset.cok, credit: Number(inp.value) || 0 });
     charger();
   });
 }
