@@ -28,6 +28,13 @@
          font-size: 1rem; font-family: inherit; cursor: pointer; }
   .btn.small { padding: 7px 14px; font-size: 0.85rem; }
   .btn.ro { background: none; border: 1px solid #a33327; color: #a33327; }
+  .btn.mini { padding: 4px 10px; font-size: 0.78rem; border-radius: 16px; }
+  #resGroupes > div { margin-bottom: 30px; }
+  #resGroupes h3 { margin: 4px 0 2px; }
+  tr.entete-pain td { background: var(--beige-fonce); color: var(--marron); text-transform: uppercase;
+                      font-size: 0.78rem; letter-spacing: 0.5px; }
+  tr.annulee td { color: #9a938c; }
+  tr.annulee .btn { opacity: 0.55; }
   .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
   .bloc { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
@@ -385,9 +392,9 @@ function afficherRes() {
     return;
   }
   const actions = (r) => `
-      <td>${r.statut === "confirmee" ? `<button class="btn small" data-retiree="${r.id}">Retirée</button>
-        <button class="btn small ro" data-annulee="${r.id}">Annuler</button>` : ""}
-        <button class="btn small" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
+      <td>${r.statut === "confirmee" ? `<button class="btn mini" data-retiree="${r.id}">Retirée</button>
+        <button class="btn mini ro" data-annulee="${r.id}">Annuler</button>` : ""}
+        <button class="btn mini" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
   for (const jour of JOURS_ORDRE) {
     const duJour = donnees.reservations.filter((r) => jourRes(r) === jour);
     if (!duJour.length) continue;
@@ -401,10 +408,10 @@ function afficherRes() {
     }
     let html = `<h3>${jour}${dt}</h3><table><thead><tr><th>Prénom</th><th>Membre</th><th>Qté</th><th>Statut</th><th></th></tr></thead><tbody>`;
     for (const [ref, liste] of groupes) {
-      const tot = liste.reduce((n, r) => n + r.qte, 0);
-      html += `<tr><td colspan="5" style="background:var(--carte);font-weight:bold">${ref} — ${tot}</td></tr>`;
+      const tot = liste.filter((r) => r.statut !== "annulee").reduce((n, r) => n + r.qte, 0);
+      html += `<tr class="entete-pain"><td colspan="5">${ref} — ${tot}</td></tr>`;
       for (const r of liste) {
-        html += `<tr><td><b>${r.prenom || "—"}</b></td><td>${r.nom}</td><td>${r.qte}</td>
+        html += `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}><td><b>${r.prenom || "—"}</b></td><td>${r.nom}</td><td>${r.qte}</td>
           <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>`;
       }
     }
