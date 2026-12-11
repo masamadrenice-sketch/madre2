@@ -63,13 +63,15 @@ function charger() {
   if (!db.reservations) db.reservations = [];
   if (!db.historique) db.historique = [];
   if (!db.membres) db.membres = [];
-  if (db.special === undefined) db.special = null;
+  if (!Array.isArray(db.speciaux)) {
+    db.speciaux = db.special ? [{ painId: db.special.painId, capacite: Math.max(1, Number(db.special.capacite) || 10) }] : [];
+  }
   if (!db.semaine) db.semaine = semaineEnCours();
   // Migration v2 : recharger le catalogue si l'ancienne version était en place
   if (!db.v2) {
     db.pains = PAINS_INITIAUX.map((p) => ({ ...p }));
     db.programme = { Mardi: [], Jeudi: [], Samedi: [] };
-    db.special = null;
+    db.speciaux = [];
     db.v2 = true;
   }
   // Nettoyer l'heure (plus utilisée)
@@ -113,12 +115,13 @@ function restants(jour, creneauIdx) {
   if (!c) return 0;
   return Math.max(0, c.capacite - reserves(jour, creneauIdx));
 }
-function specialRestants() {
-  if (!db.special) return 0;
+function specialRestants(painId) {
+  const sp = db.speciaux.find((x) => x.painId === painId);
+  if (!sp) return 0;
   const res = db.reservations
-    .filter((r) => r.special && r.statut === "confirmee")
+    .filter((r) => r.special && r.painId === painId && r.statut === "confirmee")
     .reduce((s, r) => s + r.qte, 0);
-  return Math.max(0, db.special.capacite - res);
+  return Math.max(0, sp.capacite - res);
 }
 
 /* ---------- Semaine à dates fixes (heure de Paris) ----------
@@ -202,7 +205,7 @@ const server = http.createServer(async (req, res) => {
     return envoyer(res, 200, {
       nom: m.nom, membreId: m.id, pains: painsPublics(), jours: JOURS,
       programme, ouverts, dates: db.semaine,
-      special: db.special ? { painId: db.special.painId, restants: specialRestants(), ouvert: ouvert("Mardi") } : null,
+      speciaux: db.speciaux.map((sp) => ({ painId: sp.painId, restants: specialRestants(sp.painId), ouvert: ouvert("Mardi") })),
       mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee"),
       monHistorique: db.historique
         .filter((r) => r.membreId === m.id)
@@ -235,10 +238,12 @@ const server = http.createServer(async (req, res) => {
     if (!ouvert(jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
     const qte = Math.max(1, Math.min(5, Number(b.qte) || 1));
     if (r.special) {
+      const sp = db.speciaux.find((x) => x.painId === r.painId);
+      const cap = sp ? sp.capacite : 0;
       const autres = db.reservations
-        .filter((x) => x.special && x.statut === "confirmee" && x.id !== r.id)
+        .filter((x) => x.special && x.painId === r.painId && x.statut === "confirmee" && x.id !== r.id)
         .reduce((sum, x) => sum + x.qte, 0);
-      if (qte > Math.max(0, db.special.capacite - autres))
+      if (qte > Math.max(0, cap - autres))
         return envoyer(res, 409, { erreur: "Spécial du mois complet" });
     } else {
       const autres = db.reservations
@@ -264,12 +269,13 @@ const server = http.createServer(async (req, res) => {
     for (const item of b.items) {
       const qte = Math.max(1, Math.min(5, Number(item.qte) || 1));
       if (item.special) {
-        if (!db.special) return envoyer(res, 400, { erreur: "Pas de spécial du mois" });
-        if (!ouvert("Mardi")) return envoyer(res, 409, { erreur: "Réservations fermées pour le spécial du mois" });
-        if (qte > specialRestants()) return envoyer(res, 409, { erreur: "Spécial du mois complet" });
+        const sp = db.speciaux.find((x) => x.painId === item.painId);
+        if (!sp) return envoyer(res, 400, { erreur: "Spécial du mois inconnu" });
+        if (!ouvert("Mardi")) return envoyer(res, 409, { erreur: "Réservations fermées pour les spéciaux du mois" });
+        if (qte > specialRestants(item.painId)) return envoyer(res, 409, { erreur: "Spécial du mois complet" });
         nouvelles.push({
           id: crypto.randomUUID(), nom: membre.nom, prenom, membreId: membre.id,
-          jour: "Mardi", special: true, painId: db.special.painId,
+          jour: "Mardi", special: true, painId: item.painId,
           qte, statut: "confirmee", date: new Date().toISOString(),
         });
       } else {
@@ -309,7 +315,7 @@ const server = http.createServer(async (req, res) => {
         pains: db.pains, jours: JOURS, programme, dates: db.semaine,
         ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
         reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r })),
-        special: db.special ? { ...db.special, restants: specialRestants() } : null,
+        speciaux: db.speciaux.map((sp) => ({ ...sp, restants: specialRestants(sp.painId) })),
         membres: db.membres,
         historique: db.historique.filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
       });
@@ -359,16 +365,26 @@ const server = http.createServer(async (req, res) => {
       const b = await lireBody(req);
       db.pains = db.pains.filter((p) => p.id !== b.id);
       for (const j of JOURS) db.programme[j] = (db.programme[j] || []).filter((c) => c.painId !== b.id);
-      if (db.special && db.special.painId === b.id) db.special = null;
+      db.speciaux = db.speciaux.filter((x) => x.painId !== b.id);
       sauver();
       return envoyer(res, 200, { ok: true });
     }
 
     if (req.method === "POST" && url.pathname === "/api/admin/special") {
       const b = await lireBody(req);
-      if (!b.painId) { db.special = null; sauver(); return envoyer(res, 200, { ok: true }); }
+      if (!b.painId) { db.speciaux = []; sauver(); return envoyer(res, 200, { ok: true }); }
       if (!db.pains.find((p) => p.id === b.painId)) return envoyer(res, 400, { erreur: "Pain inconnu" });
-      db.special = { painId: b.painId, capacite: Math.max(1, Number(b.capacite) || 10) };
+      const capacite = Math.max(1, Number(b.capacite) || 10);
+      const sp = db.speciaux.find((x) => x.painId === b.painId);
+      if (sp) sp.capacite = capacite;
+      else db.speciaux.push({ painId: b.painId, capacite });
+      sauver();
+      return envoyer(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/admin/special-suppr") {
+      const b = await lireBody(req);
+      db.speciaux = db.speciaux.filter((x) => x.painId !== b.painId);
       sauver();
       return envoyer(res, 200, { ok: true });
     }
