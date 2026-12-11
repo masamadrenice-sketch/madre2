@@ -357,8 +357,10 @@ const server = http.createServer(async (req, res) => {
       if (!nom) return envoyer(res, 400, { erreur: "Nom requis" });
       const poids = String(b.poids == null ? "" : b.poids).trim().slice(0, 40) || "—";
       const prix = Math.max(0, Number(b.prix) || 0);
-      let parent = null;
-      if (b.parent) {
+      let parent;
+      if (b.parent === undefined) parent = undefined; // non fourni : ne pas changer
+      else if (b.parent === null || b.parent === "") parent = null;
+      else {
         const pp = db.pains.find((x) => x.id === b.parent && !x.parent);
         if (!pp) return envoyer(res, 400, { erreur: "Référence parente inconnue" });
         parent = pp.id;
@@ -367,7 +369,8 @@ const server = http.createServer(async (req, res) => {
         const p = db.pains.find((x) => x.id === b.id);
         if (!p) return envoyer(res, 404, { erreur: "Pain inconnu" });
         if (parent === p.id) return envoyer(res, 400, { erreur: "Une référence ne peut pas être sa propre variation" });
-        p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix; p.parent = parent;
+        p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix;
+        if (parent !== undefined) p.parent = parent;
       } else {
         db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix, parent });
       }
