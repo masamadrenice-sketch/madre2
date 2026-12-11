@@ -57,7 +57,10 @@
   .pain:disabled { opacity: 0.5; cursor: not-allowed; }
   .pain small { display: block; opacity: 0.7; font-size: 0.8rem; }
   .pain .prix { font-weight: bold; color: var(--marron); }
-  .pain.select-groupe { cursor: default; }
+  .pain.select-groupe.cliquable { cursor: pointer; }
+  .pain.select-groupe.cliquable:hover { border-color: var(--marron-clair); background: var(--beige); }
+  .special-ligne.cliquable { cursor: pointer; }
+  .special-ligne.cliquable:hover { background: var(--beige); border-radius: 8px; }
   .pain select { font-family: inherit; font-size: 0.9rem; padding: 6px 8px; margin: 6px 0 0; border-radius: 8px; border: 1px solid var(--bordure); background: #fff; max-width: 100%; }
   .groupe-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .groupe-ligne .btn { padding: 6px 14px; font-size: 0.8rem; border-radius: 14px; }
@@ -108,11 +111,11 @@
     <div id="specialMois"></div>
 
     <h2>Calendrier de la semaine</h2>
-    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection. MADRE les mettra de côté pour vous.<br>Les réservations ferment 2 jours avant le retrait, à 21h.</p>
+    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection, choisissez son format si besoin, puis validez avec le bouton Réserver. MADRE les mettra de côté pour vous.<br>Les réservations ferment 2 jours avant le retrait, à 21h.</p>
     <div id="grille" class="grille">Chargement…</div>
 
     <div class="selection">
-      <h3>Votre sélection (<span id="nb">0</span>)</h3>
+      <h3>Votre sélection (<span id="nb">0</span>)<span id="totalPanier"></span></h3>
       <ul id="panier"></ul>
       <button id="valider" class="btn" disabled>Réserver</button>
       <div id="erreur"></div>
@@ -209,19 +212,20 @@ function afficherSpecial() {
     } else {
       sousRef = `<p>${p.poids} — <b>${prixTxt(p)}</b></p>`;
     }
-    html += `<div class="special-ligne">
+    html += `<div class="special-ligne${dispo ? " cliquable" : ""}" data-specline="${sp.painId}" style="${dansPanier ? "border-left:3px solid var(--marron);padding-left:10px;" : ""}">
       <div><h3>${p.nom}</h3>${sousRef}</div>
-      <button class="btn" data-specbtn="${sp.painId}" ${dispo ? "" : "disabled"}>${sp.ouvert ? (dansPanier ? "Retirer" : "Ajouter") : "Fermé"}</button>
+      ${sp.ouvert ? (dansPanier ? '<span class="prix">Sélectionné</span>' : "") : '<span style="opacity:0.6;font-size:0.85rem">Fermé</span>'}
     </div>`;
   }
   html += "</div>";
   c.innerHTML = html;
-  c.querySelectorAll("[data-specbtn]").forEach((b) => b.onclick = () => {
-    const painId = b.dataset.specbtn;
+  c.querySelectorAll("[data-specline]").forEach((l) => l.onclick = (e) => {
+    if (e.target.tagName === "SELECT") return; // laisser changer la variation sans sélectionner
+    const painId = l.dataset.specline;
     const idx = panier.findIndex((x) => x.special && x.painId === painId);
     if (idx >= 0) panier.splice(idx, 1);
     else {
-      const sel = c.querySelector(`[data-specsel="${painId}"]`);
+      const sel = l.querySelector(`[data-specsel]`);
       panier.push({ special: true, painId, variationId: sel ? sel.value : null, qte: 1 });
     }
     majPanier();
@@ -254,15 +258,15 @@ function afficherGrille() {
           // sous-références : titre du pain + déroulant des formats
           const dansPanier = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i);
           const div = document.createElement("div");
-          div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "");
+          div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "") + (ouvert ? " cliquable" : "");
           const liste = variations.map((v) => `<option value="${v.id}" ${dansPanier && dansPanier.painId === v.id ? "selected" : ""}>${v.nom}${v.poids ? " — " + v.poids : ""} — ${prixTxt(v)}</option>`).join("");
           div.innerHTML = `<b>${p.nom}</b>
             <div class="groupe-ligne">
               <select data-vsel ${ouvert ? "" : "disabled"}>${liste}</select>
-              <button type="button" class="btn" data-vbtn ${ouvert ? "" : "disabled"}>${dansPanier ? "Retirer" : "Ajouter"}</button>
             </div>`;
           const sel = div.querySelector("[data-vsel]");
-          div.querySelector("[data-vbtn]").onclick = () => {
+          if (ouvert) div.onclick = (e) => {
+            if (e.target.tagName === "SELECT") return; // laisser changer le format sans sélectionner
             const idx = panier.findIndex((x) => !x.special && x.jour === jour && x.creneauIdx === i);
             if (idx >= 0) panier.splice(idx, 1);
             else panier.push({ jour, creneauIdx: i, painId: sel.value, qte: 1 });
@@ -300,20 +304,23 @@ function toggle(jour, i) {
 function majPanier() {
   const ul = $("panier");
   ul.innerHTML = "";
+  let total = 0;
   if (!panier.length) {
     ul.innerHTML = `<li style="border:none;opacity:0.65;font-style:italic">Aucun pain sélectionné pour l'instant.</li>`;
   } else {
     for (const item of panier) {
-      let nom, quand;
+      let nom, quand, p;
       if (item.special) {
-        const p = painInfo(item.variationId || item.painId);
+        p = painInfo(item.variationId || item.painId);
         nom = nomComplet(p); quand = "Spécial du mois (mardi)";
       } else {
-        const p = painInfo(item.painId || donnees.programme[item.jour][item.creneauIdx].painId);
+        p = painInfo(item.painId || donnees.programme[item.jour][item.creneauIdx].painId);
         nom = nomComplet(p); quand = item.jour;
       }
+      const pu = p ? p.prix : 0;
+      total += pu * item.qte;
       const li = document.createElement("li");
-      li.innerHTML = `<span><b>${nom}</b> — ${quand}</span>
+      li.innerHTML = `<span><b>${nom}</b> — ${p ? prixTxt(p) : ""} / pièce — ${quand}</span>
         <span class="qte">
           <button data-a="moins">−</button> <b>${item.qte}</b> <button data-a="plus">+</button>
           <button data-a="retirer" style="border:none;color:#a33327">Retirer</button>
@@ -327,8 +334,13 @@ function majPanier() {
       };
       ul.appendChild(li);
     }
+    const liTotal = document.createElement("li");
+    liTotal.style.cssText = "border-top:2px solid var(--beige-fonce);margin-top:6px;padding-top:8px;font-weight:bold";
+    liTotal.innerHTML = `<span>Total de la commande</span><span>${total.toFixed(2).replace(".", ",")} €</span>`;
+    ul.appendChild(liTotal);
   }
   $("nb").textContent = panier.length;
+  $("totalPanier") && ($("totalPanier").textContent = panier.length ? " — " + total.toFixed(2).replace(".", ",") + " €" : "");
   $("valider").disabled = !panier.length;
 }
 
