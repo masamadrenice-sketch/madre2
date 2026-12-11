@@ -62,6 +62,7 @@ function charger() {
   if (!db.historique) db.historique = [];
   if (!db.membres) db.membres = [];
   if (db.special === undefined) db.special = null;
+  if (!db.semaine) db.semaine = semaineEnCours();
   // Migration v2 : recharger le catalogue si l'ancienne version était en place
   if (!db.v2) {
     db.pains = PAINS_INITIAUX.map((p) => ({ ...p }));
@@ -118,26 +119,59 @@ function specialRestants() {
   return Math.max(0, db.special.capacite - res);
 }
 
-/* Réservations ouvertes jusqu'à 2 jours avant le jour concerné, à 21h (heure de Paris) */
-const NUMS = { Dimanche: 0, Lundi: 1, Mardi: 2, Mercredi: 3, Jeudi: 4, Vendredi: 5, Samedi: 6 };
-function maintenantParis() {
+/* ---------- Semaine à dates fixes (heure de Paris) ----------
+   La semaine en cours est définie par db.semaine : { Mardi: "AAAA-MM-JJ", ... }.
+   Le lancement d'une nouvelle semaine (admin) fixe les dates sur le mardi suivant.
+   Réservations ouvertes jusqu'à 2 jours avant la date, à 21h. ---------- */
+function parisParts() {
   const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Paris", weekday: "short",
+    timeZone: "Europe/Paris", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", hour12: false,
   }).formatToParts(new Date());
   const v = {};
   for (const p of parts) v[p.type] = p.value;
   const noms = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-  return { jour: noms[v.weekday] ?? 0, minutes: Number(v.hour) * 60 + Number(v.minute) };
+  return {
+    jourSem: noms[v.weekday] ?? 0,
+    minutes: Number(v.hour) * 60 + Number(v.minute),
+    annee: Number(v.year), mois: Number(v.month), jour: Number(v.day),
+  };
+}
+function jourOffset(parts, offset) {
+  const d = new Date(Date.UTC(parts.annee, parts.mois - 1, parts.jour + offset));
+  return d.toISOString().slice(0, 10);
+}
+function semaineADate(baseOffset) {
+  // baseOffset = mardi ; jeudi = +2 ; samedi = +4
+  const p = parisParts();
+  return { Mardi: jourOffset(p, baseOffset), Jeudi: jourOffset(p, baseOffset + 2), Samedi: jourOffset(p, baseOffset + 4) };
+}
+function semaineEnCours() {
+  const p = parisParts();
+  const diff = (p.jourSem - 2 + 7) % 7; // mardi le plus récent (aujourd'hui compris)
+  return semaineADate(-diff);
+}
+function semaineSuivante() {
+  const p = parisParts();
+  let diff = (2 - p.jourSem + 7) % 7; // prochain mardi
+  if (diff === 0) diff = 7; // si on est mardi, viser la semaine suivante
+  return semaineADate(diff);
+}
+function diffJours(dateStr) {
+  const p = parisParts();
+  const auj = Date.UTC(p.annee, p.mois - 1, p.jour);
+  const cible = Date.UTC(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)));
+  return Math.round((cible - auj) / 86400000);
+}
+function ouvertDate(dateStr) {
+  const d = diffJours(dateStr);
+  if (d > 2) return true;
+  if (d === 2) return parisParts().minutes <= 21 * 60;
+  return false;
 }
 function ouvert(jour) {
-  if (!NUMS.hasOwnProperty(jour)) return false;
-  const maintenant = maintenantParis();
-  const ecarts = (NUMS[jour] - maintenant.jour + 7) % 7; // jours jusqu'à la prochaine occurrence
-  const ecartLimite = ecarts - 2; // la limite est 2 jours avant, à 21h
-  if (ecartLimite < 0) return false;
-  if (ecartLimite === 0) return maintenant.minutes <= 21 * 60;
-  return true;
+  if (!db.semaine || !db.semaine[jour]) return false;
+  return ouvertDate(db.semaine[jour]);
 }
 
 function painsPublics() {
@@ -165,9 +199,52 @@ const server = http.createServer(async (req, res) => {
     }
     return envoyer(res, 200, {
       nom: m.nom, membreId: m.id, pains: painsPublics(), jours: JOURS,
-      programme, ouverts,
+      programme, ouverts, dates: db.semaine,
       special: db.special ? { painId: db.special.painId, restants: specialRestants(), ouvert: ouvert("Mardi") } : null,
+      mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee"),
     });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/annuler") {
+    const b = await lireBody(req);
+    const membre = trouverMembre(b.code);
+    if (!membre) return envoyer(res, 401, { erreur: "Code membre requis" });
+    const r = db.reservations.find((x) => x.id === b.id && x.membreId === membre.id);
+    if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
+    if (r.statut !== "confirmee") return envoyer(res, 400, { erreur: "Réservation déjà traitée" });
+    if (!ouvert(r.special ? "Mardi" : r.jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
+    r.statut = "annulee";
+    sauver();
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/modifier") {
+    const b = await lireBody(req);
+    const membre = trouverMembre(b.code);
+    if (!membre) return envoyer(res, 401, { erreur: "Code membre requis" });
+    const r = db.reservations.find((x) => x.id === b.id && x.membreId === membre.id);
+    if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
+    if (r.statut !== "confirmee") return envoyer(res, 400, { erreur: "Réservation déjà traitée" });
+    const jour = r.special ? "Mardi" : r.jour;
+    if (!ouvert(jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
+    const qte = Math.max(1, Math.min(5, Number(b.qte) || 1));
+    if (r.special) {
+      const autres = db.reservations
+        .filter((x) => x.special && x.statut === "confirmee" && x.id !== r.id)
+        .reduce((sum, x) => sum + x.qte, 0);
+      if (qte > Math.max(0, db.special.capacite - autres))
+        return envoyer(res, 409, { erreur: "Spécial du mois complet" });
+    } else {
+      const autres = db.reservations
+        .filter((x) => x.jour === r.jour && x.creneauIdx === r.creneauIdx && x.statut === "confirmee" && x.id !== r.id)
+        .reduce((sum, x) => sum + x.qte, 0);
+      const c = (db.programme[r.jour] || [])[r.creneauIdx];
+      if (!c || qte > Math.max(0, c.capacite - autres))
+        return envoyer(res, 409, { erreur: "Plus assez disponibles pour ce pain" });
+    }
+    r.qte = qte;
+    sauver();
+    return envoyer(res, 200, { ok: true });
   }
 
   if (req.method === "POST" && url.pathname === "/api/reserver") {
@@ -223,7 +300,8 @@ const server = http.createServer(async (req, res) => {
       }
       const limite14 = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
       return envoyer(res, 200, {
-        pains: db.pains, jours: JOURS, programme, ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
+        pains: db.pains, jours: JOURS, programme, dates: db.semaine,
+        ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
         reservations: db.reservations,
         special: db.special ? { ...db.special, restants: specialRestants() } : null,
         membres: db.membres,
@@ -301,8 +379,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/admin/nouvelle-semaine") {
       db.historique.push(...db.reservations);
       db.reservations = [];
+      db.programme = { Mardi: [], Jeudi: [], Samedi: [] }; // semaine vierge
+      db.semaine = semaineSuivante();
       sauver();
-      return envoyer(res, 200, { ok: true });
+      return envoyer(res, 200, { ok: true, semaine: db.semaine });
     }
 
     if (req.method === "POST" && url.pathname === "/api/admin/membre") {
