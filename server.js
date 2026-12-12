@@ -227,9 +227,17 @@ const server = http.createServer(async (req, res) => {
     if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
     if (r.statut !== "confirmee") return envoyer(res, 400, { erreur: "Réservation déjà traitée" });
     if (!ouvert(r.special ? "Mardi" : r.jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
+    // recrediter le membre si la commande annulee avait ete reglee par credit
+    const m = db.membres.find((x) => x.id === r.membreId);
+    if (r.reglee && r.payeParCredit && m) {
+      const painRef = db.pains.find((x) => x.id === r.painId);
+      const montant = Math.round(((painRef ? painRef.prix : 0) * r.qte) * 100) / 100;
+      m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
+      r.payeParCredit = false;
+    }
     r.statut = "annulee";
     sauver();
-    return envoyer(res, 200, { ok: true });
+    return envoyer(res, 200, { ok: true, credit: m ? m.credit : 0 });
   }
 
   if (req.method === "POST" && url.pathname === "/api/modifier") {
@@ -433,8 +441,18 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/admin/reservation-statut") {
       const b = await lireBody(req);
-      const r = db.reservations.find((x) => x.id === b.id);
+      const r = db.reservations.find((x) => x.id === b.id) || db.historique.find((x) => x.id === b.id);
       if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
+      // recrediter le membre si on annule une commande reglee par credit
+      if (b.statut === "annulee" && r.statut !== "annulee" && r.reglee && r.payeParCredit) {
+        const m = db.membres.find((x) => x.id === r.membreId);
+        if (m) {
+          const painRef = db.pains.find((x) => x.id === r.painId);
+          const montant = Math.round(((painRef ? painRef.prix : 0) * r.qte) * 100) / 100;
+          m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
+        }
+        r.payeParCredit = false;
+      }
       r.statut = b.statut;
       sauver();
       return envoyer(res, 200, { ok: true });
