@@ -453,6 +453,12 @@ $("valider").onclick = async () => {
   $("confirmation").innerHTML = `<div class="voile"><div class="confirmation">
     <h2>Réservation confirmée !</h2>
     <p>Merci ${resultat.reservations[0].prenom}, MADRE vous contactera le jour indiqué.</p>
+    <p>${(() => {
+      const euro = (n) => n.toFixed(2).replace(".", ",") + " €";
+      if (resultat.regleeParCredit) return `Votre commande de <b>${euro(resultat.total)}</b> est entièrement réglée par votre crédit. Il vous reste <b>${euro(resultat.nouveauCredit)}</b> de crédit.`;
+      if (resultat.creditUtilise > 0) return `Total : <b>${euro(resultat.total)}</b> — dont <b>${euro(resultat.creditUtilise)}</b> couverts par votre crédit. Solde à payer : <b>${euro(resultat.solde)}</b>.`;
+      return `Total de la commande : <b>${euro(resultat.total)}</b>, à régler au retrait.`;
+    })()}</p>
     <ul style="list-style:none;padding:0;margin:12px 0;text-align:left">${items}</ul>
     <button class="btn" id="fermerConf">Fermer</button>
   </div></div>`;
