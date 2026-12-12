@@ -425,6 +425,18 @@ const server = http.createServer(async (req, res) => {
       return envoyer(res, 200, { ok: true });
     }
 
+    if (req.method === "POST" && url.pathname === "/api/admin/reservation-suppr") {
+      const b = await lireBody(req);
+      const dansRes = db.reservations.find((x) => x.id === b.id);
+      const r = dansRes || db.historique.find((x) => x.id === b.id);
+      if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
+      if (r.statut !== "annulee") return envoyer(res, 400, { erreur: "Seules les réservations annulées peuvent être supprimées" });
+      db.reservations = db.reservations.filter((x) => x.id !== b.id);
+      db.historique = db.historique.filter((x) => x.id !== b.id);
+      sauver();
+      return envoyer(res, 200, { ok: true });
+    }
+
     if (req.method === "POST" && url.pathname === "/api/admin/reservation-reglee") {
       const b = await lireBody(req);
       let r = db.reservations.find((x) => x.id === b.id);
