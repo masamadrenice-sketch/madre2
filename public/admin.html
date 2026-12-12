@@ -35,6 +35,7 @@
                       font-size: 0.78rem; letter-spacing: 0.5px; }
   tr.annulee td { color: #9a938c; }
   tr.annulee .btn { opacity: 0.55; }
+  .badge.credit { background: #e4ead9; color: #3d5a2f; }
   .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
   .bloc { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
@@ -384,6 +385,31 @@ const JOURS_ORDRE = ["Mardi", "Jeudi", "Samedi"];
 
 function jourRes(r) { return r.special ? "Mardi" : r.jour; }
 
+function prixRes(r) { const p = donnees.pains.find((x) => x.id === r.painId); return Math.round(((p ? p.prix : 0) * r.qte) * 100) / 100; }
+const euro = (n) => n.toFixed(2).replace(".", ",");
+
+function detailMembre(mid) {
+  const m = donnees.membres.find((x) => x.id === mid);
+  const mes = donnees.reservations.filter((x) => x.membreId === mid && x.statut !== "annulee");
+  const parJour = {};
+  for (const x of mes) { const j = jourRes(x); (parJour[j] = parJour[j] || []).push(x); }
+  let lignes = "", premier = true, totalSemaine = 0;
+  for (const j of JOURS_ORDRE) {
+    if (!parJour[j]) continue;
+    let tj = 0;
+    const ls = parJour[j].map((x) => { const mt = prixRes(x); tj += mt;
+      return `<div>— ${x.special ? "Spécial — " : ""}${nomPainComplet(x.painId)} × ${x.qte} : ${euro(mt)} €${x.reglee ? " (réglée)" : ""}</div>`; }).join("");
+    totalSemaine += tj;
+    lignes += `<div style="margin-top:6px"><b>${premier ? "Prochaine commande (" + j + ") — total : " : j + " — total : "}${euro(tj)} €</b>${ls}</div>`;
+    premier = false;
+  }
+  if (mes.length > 1) lignes += `<div style="margin-top:4px">Total de la semaine : <b>${euro(totalSemaine)} €</b></div>`;
+  const c = Number(m && m.credit) || 0;
+  if (c < 0) lignes += `<div style="margin-top:4px;color:#a33327">Impayés de commandes antérieures : <b>${euro(Math.abs(c))} €</b></div>`;
+  else if (c > 0) lignes += `<div style="margin-top:4px">Crédit disponible : <b>${euro(c)} €</b></div>`;
+  return lignes;
+}
+
 function afficherRes() {
   const c = $("resGroupes");
   c.innerHTML = "";
@@ -394,7 +420,7 @@ function afficherRes() {
   const actions = (r) => `
       <td>${r.statut === "confirmee" ? `<button class="btn mini" data-retiree="${r.id}">Retirée</button>
         <button class="btn mini ro" data-annulee="${r.id}">Annuler</button>` : ""}
-        <button class="btn mini" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
+        <button class="btn mini" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}</button></td>`;
   for (const jour of JOURS_ORDRE) {
     const duJour = donnees.reservations.filter((r) => jourRes(r) === jour);
     if (!duJour.length) continue;
@@ -406,13 +432,14 @@ function afficherRes() {
       if (!groupes.has(ref)) groupes.set(ref, []);
       groupes.get(ref).push(r);
     }
-    let html = `<h3>${jour}${dt}</h3><table><thead><tr><th>Prénom</th><th>Membre</th><th>Qté</th><th>Statut</th><th></th></tr></thead><tbody>`;
+    let html = `<h3>${jour}${dt}</h3><table><thead><tr><th>Prénom</th><th>Qté</th><th>Statut</th><th></th></tr></thead><tbody>`;
     for (const [ref, liste] of groupes) {
       const tot = liste.filter((r) => r.statut !== "annulee").reduce((n, r) => n + r.qte, 0);
-      html += `<tr class="entete-pain"><td colspan="5">${ref} — ${tot}</td></tr>`;
+      html += `<tr class="entete-pain"><td colspan="4">${ref} — ${tot}</td></tr>`;
       for (const r of liste) {
-        html += `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}><td><b>${r.prenom || "—"}</b></td><td>${r.nom}</td><td>${r.qte}</td>
-          <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>`;
+        html += `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}><td><b><u style="cursor:pointer" data-membre="${r.membreId}" data-ligne="${r.id}">${r.prenom || "—"}</u></b>${r.payeParCredit ? ' <span class="badge credit">crédit</span>' : ""}</td><td>${r.qte}</td>
+          <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>
+          <tr id="det-${r.id}" style="display:none"><td colspan="4" style="background:#faf8f5">${detailMembre(r.membreId)}</td></tr>`;
       }
     }
     html += "</tbody></table>";
@@ -420,6 +447,10 @@ function afficherRes() {
     div.innerHTML = html;
     c.appendChild(div);
   }
+  c.querySelectorAll("[data-membre]").forEach((u) => u.onclick = () => {
+    const d = $("det-" + u.dataset.ligne);
+    if (d) d.style.display = d.style.display === "none" ? "" : "none";
+  });
   c.querySelectorAll("[data-retiree]").forEach((b) => b.onclick = async () => {
     await api("/api/admin/reservation-statut", { id: b.dataset.retiree, statut: "retiree" });
     charger();
@@ -498,7 +529,7 @@ function afficherMembres() {
     const tr = document.createElement("tr");
     const c = Number(m.credit) || 0;
     tr.innerHTML = `<td><b>${m.nom}</b></td><td>${m.code}</td>
-      <td><input type="number" min="0" step="0.1" value="${c}" data-cinpt="${m.id}" style="width:80px"> <button class="btn small" data-cok="${m.id}">OK</button></td>
+      <td><input type="number" step="0.1" value="${c}" data-cinpt="${m.id}" style="width:80px"> <button class="btn small" data-cok="${m.id}">OK</button></td>
       <td><button class="btn small ro" data-msuppr="${m.id}">Supprimer</button></td>`;
     t.appendChild(tr);
   }
