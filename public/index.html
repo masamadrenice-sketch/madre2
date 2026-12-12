@@ -111,6 +111,7 @@
   </header>
   <main>
     <p class="salutations">Bonjour <b id="prenomMembre"></b><br><button class="lien-deco" id="deco">Changer d'utilisateur</button></p>
+    <div id="creditTop"></div>
 
     <div id="specialMois"></div>
 
@@ -362,12 +363,13 @@ document.querySelectorAll(".onglet-perso").forEach((b) => b.onclick = () => {
 });
 
 function majHistorique() {
-  const c = $("credit");
-  if (donnees.credit > 0) {
-    c.innerHTML = `<div class="credit">Votre crédit : <b>${donnees.credit.toFixed(2).replace(".", ",")} €</b> — il sera déduit de vos prochaines commandes.</div>`;
-  } else if (donnees.credit < 0) {
-    c.innerHTML = `<div class="credit">Impayé de commandes précédentes : <b>${Math.abs(donnees.credit).toFixed(2).replace(".", ",")} €</b> — prévoyez de le régler avec votre prochaine commande.</div>`;
-  } else { c.innerHTML = ""; }
+  const html = donnees.credit > 0
+    ? `<div class="credit">Votre crédit : <b>${donnees.credit.toFixed(2).replace(".", ",")} €</b> — il sera déduit de vos prochaines commandes.</div>`
+    : donnees.credit < 0
+      ? `<div class="credit">Impayé de commandes précédentes : <b>${Math.abs(donnees.credit).toFixed(2).replace(".", ",")} €</b> — prévoyez de le régler avec votre prochaine commande.</div>`
+      : "";
+  $("creditTop").innerHTML = html;
+  $("credit").innerHTML = html;
   const ul = $("monHist");
   if (!donnees.monHistorique || !donnees.monHistorique.length) {
     ul.innerHTML = `<li style="border:none;opacity:0.6;font-style:italic">Aucune commande passée pour l'instant.</li>`;
