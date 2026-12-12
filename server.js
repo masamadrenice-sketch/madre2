@@ -309,8 +309,23 @@ const server = http.createServer(async (req, res) => {
       }
     }
     db.reservations.push(...nouvelles);
+    // reglement par credit des que le credit couvre la commande
+    const total = nouvelles.reduce((sum, x) => {
+      const pr = db.pains.find((y) => y.id === x.painId);
+      return Math.round((sum + (pr ? pr.prix : 0) * x.qte) * 100) / 100;
+    }, 0);
+    const creditAvant = Math.round((Number(membre.credit) || 0) * 100) / 100;
+    let creditUtilise = 0, solde = total, regleeParCredit = false;
+    if (total > 0 && creditAvant >= total) {
+      membre.credit = Math.round((creditAvant - total) * 100) / 100;
+      for (const x of nouvelles) { x.reglee = true; x.payeParCredit = true; }
+      creditUtilise = total; solde = 0; regleeParCredit = true;
+    } else if (total > 0 && creditAvant > 0) {
+      membre.credit = 0;
+      creditUtilise = creditAvant; solde = Math.round((total - creditAvant) * 100) / 100;
+    }
     sauver();
-    return envoyer(res, 200, { ok: true, reservations: nouvelles });
+    return envoyer(res, 200, { ok: true, reservations: nouvelles, total, creditUtilise, solde, nouveauCredit: membre.credit, regleeParCredit });
   }
 
   /* --- Boulanger (protégé) --- */
