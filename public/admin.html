@@ -420,6 +420,7 @@ function afficherRes() {
   const actions = (r) => `
       <td>${r.statut === "confirmee" ? `<button class="btn mini" data-retiree="${r.id}">Retirée</button>
         <button class="btn mini ro" data-annulee="${r.id}">Annuler</button>` : ""}
+        ${r.statut === "annulee" ? `<button class="btn mini ro" data-rsuppr="${r.id}">Supprimer</button>` : ""}
         <button class="btn mini" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}</button></td>`;
   for (const jour of JOURS_ORDRE) {
     const duJour = donnees.reservations.filter((r) => jourRes(r) === jour);
@@ -447,6 +448,11 @@ function afficherRes() {
     div.innerHTML = html;
     c.appendChild(div);
   }
+  c.querySelectorAll("[data-rsuppr]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Supprimer définitivement cette réservation annulée ?")) return;
+    await api("/api/admin/reservation-suppr", { id: b.dataset.rsuppr });
+    charger();
+  });
   c.querySelectorAll("[data-membre]").forEach((u) => u.onclick = () => {
     const d = $("det-" + u.dataset.ligne);
     if (d) d.style.display = d.style.display === "none" ? "" : "none";
