@@ -57,10 +57,14 @@
   .pain:disabled { opacity: 0.5; cursor: not-allowed; }
   .pain small { display: block; opacity: 0.7; font-size: 0.8rem; }
   .pain .prix { font-weight: bold; color: var(--marron); }
-  .pain.select-groupe.cliquable { cursor: pointer; }
-  .pain.select-groupe.cliquable:hover { border-color: var(--marron-clair); background: var(--beige); }
-  .special-ligne.cliquable { cursor: pointer; }
-  .special-ligne.cliquable:hover { background: var(--beige); border-radius: 8px; }
+  .var-ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.9rem; }
+  .qte-cercle { display: inline-flex; align-items: center; gap: 7px; }
+  .qte-nb { min-width: 14px; text-align: center; }
+  .cercle { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--marron); background: none;
+             color: var(--marron); font-size: 1.1rem; line-height: 1; cursor: pointer; font-family: inherit;
+             display: inline-flex; align-items: center; justify-content: center;
+             -webkit-tap-highlight-color: transparent; appearance: none; }
+  .cercle:hover { background: var(--beige); }
   .pain select { font-family: inherit; font-size: 0.9rem; padding: 6px 8px; margin: 6px 0 0; border-radius: 8px; border: 1px solid var(--bordure); background: #fff; max-width: 100%; }
   .groupe-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .groupe-ligne .btn { padding: 6px 14px; font-size: 0.8rem; border-radius: 14px; }
@@ -111,7 +115,7 @@
     <div id="specialMois"></div>
 
     <h2>Calendrier de la semaine</h2>
-    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection, choisissez son format si besoin, puis validez avec le bouton Réserver. MADRE les mettra de côté pour vous.<br>Les réservations ferment 2 jours avant le retrait, à 21h.</p>
+    <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection, ajustez les quantités avec les + et −, puis validez avec le bouton Réserver. MADRE les mettra de côté pour vous.<br>Les réservations ferment 2 jours avant le retrait, à 21h.</p>
     <div id="grille" class="grille">Chargement…</div>
 
     <div class="selection">
@@ -200,37 +204,38 @@ function afficherSpecial() {
     const p = painInfo(sp.painId);
     if (!p) continue;
     const dispo = sp.ouvert && sp.restants > 0;
-    const dansPanier = panier.find((x) => x.special && x.painId === sp.painId);
     const variations = donnees.pains.filter((x) => x.parent === sp.painId);
-    let sousRef;
-    if (variations.length) {
-      const sel = dansPanier ? dansPanier.variationId : variations[0].id;
-      const opts = variations.map((v) => `<option value="${v.id}" ${sel === v.id ? "selected" : ""}>${v.nom}${v.poids ? " — " + v.poids : ""} — ${prixTxt(v)}</option>`).join("");
-      sousRef = `<div class="groupe-ligne" style="margin-top:4px">
-          <select data-specsel="${sp.painId}" ${dispo ? "" : "disabled"}>${opts}</select>
-        </div>`;
-    } else {
-      sousRef = `<p>${p.poids} — <b>${prixTxt(p)}</b></p>`;
-    }
-    html += `<div class="special-ligne${dispo ? " cliquable" : ""}" data-specline="${sp.painId}" style="${dansPanier ? "border-left:3px solid var(--marron);padding-left:10px;" : ""}">
-      <div><h3>${p.nom}</h3>${sousRef}</div>
-      ${sp.ouvert ? (dansPanier ? '<span class="prix">Sélectionné</span>' : "") : '<span style="opacity:0.6;font-size:0.85rem">Fermé</span>'}
+    const refs = variations.length ? variations : [p];
+    const lignes = refs.map((v) => {
+      const vid = variations.length ? v.id : "";
+      const it = panier.find((x) => x.special && x.painId === sp.painId && (x.variationId || "") === vid);
+      return `<div class="var-ligne"><span>${variations.length ? (v.poids || v.nom) : (v.poids || "")} — <b>${prixTxt(v)}</b></span>
+        <span class="qte-cercle">${dispo ? `<button class="cercle" data-specminus="${sp.painId}|${vid}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${dispo ? `<button class="cercle" data-specplus="${sp.painId}|${vid}">+</button>` : ""}</span></div>`;
+    }).join("");
+    const pris = panier.some((x) => x.special && x.painId === sp.painId);
+    html += `<div class="special-ligne" style="${pris ? "border-left:3px solid var(--marron);padding-left:10px;" : ""}">
+      <div><h3>${p.nom}</h3>${lignes}</div>
+      ${sp.ouvert ? "" : '<span style="opacity:0.6;font-size:0.85rem">Fermé</span>'}
     </div>`;
   }
   html += "</div>";
   c.innerHTML = html;
-  c.querySelectorAll("[data-specline]").forEach((l) => l.onclick = (e) => {
-    if (e.target.tagName === "SELECT") return; // laisser changer la variation sans sélectionner
-    const painId = l.dataset.specline;
-    const idx = panier.findIndex((x) => x.special && x.painId === painId);
-    if (idx >= 0) panier.splice(idx, 1);
-    else {
-      const sel = l.querySelector(`[data-specsel]`);
-      panier.push({ special: true, painId, variationId: sel ? sel.value : null, qte: 1 });
+  const specAction = (b, plus) => () => {
+    const [painId, vid] = (b.dataset.specplus || b.dataset.specminus).split("|");
+    const variationId = vid || null;
+    const it = panier.find((x) => x.special && x.painId === painId && (x.variationId || null) === variationId);
+    if (plus) {
+      if (it) it.qte = Math.min(5, it.qte + 1);
+      else panier.push({ special: true, painId, variationId, qte: 1 });
+    } else if (it) {
+      it.qte--;
+      if (it.qte <= 0) panier.splice(panier.indexOf(it), 1);
     }
     majPanier();
     afficherSpecial();
-  });
+  };
+  c.querySelectorAll("[data-specplus]").forEach((b) => b.onclick = specAction(b, true));
+  c.querySelectorAll("[data-specminus]").forEach((b) => b.onclick = specAction(b, false));
 }
 
 const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -255,24 +260,29 @@ function afficherGrille() {
         const p = painInfo(c.painId);
         const variations = donnees.pains.filter((x) => x.parent === p.id);
         if (variations.length) {
-          // sous-références : titre du pain + déroulant des formats
-          const dansPanier = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+          // sous-références : une ligne par variation avec ses boutons +/-
+          const pris = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
+          const lignes = variations.map((v) => {
+            const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === v.id);
+            return `<div class="var-ligne"><span>${v.poids || v.nom} — ${prixTxt(v)}</span>
+              <span class="qte-cercle">${ouvert ? `<button class="cercle" data-vminus="${v.id}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${ouvert ? `<button class="cercle" data-vplus="${v.id}">+</button>` : ""}</span></div>`;
+          }).join("");
           const div = document.createElement("div");
-          div.className = "pain select-groupe" + (dansPanier ? " selectionne" : "") + (ouvert ? " cliquable" : "");
-          const liste = variations.map((v) => `<option value="${v.id}" ${dansPanier && dansPanier.painId === v.id ? "selected" : ""}>${v.nom}${v.poids ? " — " + v.poids : ""} — ${prixTxt(v)}</option>`).join("");
-          div.innerHTML = `<b>${p.nom}</b>
-            <div class="groupe-ligne">
-              <select data-vsel ${ouvert ? "" : "disabled"}>${liste}</select>
-            </div>`;
-          const sel = div.querySelector("[data-vsel]");
-          if (ouvert) div.onclick = (e) => {
-            if (e.target.tagName === "SELECT") return; // laisser changer le format sans sélectionner
-            const idx = panier.findIndex((x) => !x.special && x.jour === jour && x.creneauIdx === i);
-            if (idx >= 0) panier.splice(idx, 1);
-            else panier.push({ jour, creneauIdx: i, painId: sel.value, qte: 1 });
-            majPanier();
-            afficherGrille();
-          };
+          div.className = "pain select-groupe" + (pris ? " selectionne" : "");
+          div.innerHTML = `<b>${p.nom}</b>${lignes}`;
+          if (ouvert) {
+            div.querySelectorAll("[data-vplus]").forEach((b) => b.onclick = () => {
+              const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === b.dataset.vplus);
+              if (it) it.qte = Math.min(5, it.qte + 1);
+              else panier.push({ jour, creneauIdx: i, painId: b.dataset.vplus, qte: 1 });
+              majPanier(); afficherGrille();
+            });
+            div.querySelectorAll("[data-vminus]").forEach((b) => b.onclick = () => {
+              const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === b.dataset.vminus);
+              if (it) { it.qte--; if (it.qte <= 0) panier.splice(panier.indexOf(it), 1); }
+              majPanier(); afficherGrille();
+            });
+          }
           col.appendChild(div);
         } else {
           const b = document.createElement("button");
