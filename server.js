@@ -457,7 +457,7 @@ const server = http.createServer(async (req, res) => {
       const b = await lireBody(req);
       const m = db.membres.find((x) => x.id === b.id);
       if (!m) return envoyer(res, 404, { erreur: "Membre inconnu" });
-      m.credit = Math.max(0, Number(b.credit) || 0);
+      m.credit = Math.round((Number(b.credit) || 0) * 100) / 100; // peut etre negatif (impayes)
       sauver();
       return envoyer(res, 200, { ok: true });
     }
