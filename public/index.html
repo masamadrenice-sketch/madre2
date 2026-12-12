@@ -209,7 +209,7 @@ function afficherSpecial() {
     const lignes = refs.map((v) => {
       const vid = variations.length ? v.id : "";
       const it = panier.find((x) => x.special && x.painId === sp.painId && (x.variationId || "") === vid);
-      return `<div class="var-ligne"><span>${variations.length ? (v.poids || v.nom) : (v.poids || "")} — <b>${prixTxt(v)}</b></span>
+      return `<div class="var-ligne"><span>${v.nom}${v.poids ? " — " + v.poids : ""} — <b>${prixTxt(v)}</b></span>
         <span class="qte-cercle">${dispo ? `<button class="cercle" data-specminus="${sp.painId}|${vid}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${dispo ? `<button class="cercle" data-specplus="${sp.painId}|${vid}">+</button>` : ""}</span></div>`;
     }).join("");
     const pris = panier.some((x) => x.special && x.painId === sp.painId);
@@ -264,7 +264,7 @@ function afficherGrille() {
           const pris = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
           const lignes = variations.map((v) => {
             const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === v.id);
-            return `<div class="var-ligne"><span>${v.poids || v.nom} — ${prixTxt(v)}</span>
+            return `<div class="var-ligne"><span>${v.nom}${v.poids ? " — " + v.poids : ""} — ${prixTxt(v)}</span>
               <span class="qte-cercle">${ouvert ? `<button class="cercle" data-vminus="${v.id}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${ouvert ? `<button class="cercle" data-vplus="${v.id}">+</button>` : ""}</span></div>`;
           }).join("");
           const div = document.createElement("div");
