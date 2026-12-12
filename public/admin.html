@@ -402,7 +402,7 @@ function afficherRes() {
     const dt = d ? `, ${dateTxt(d + "T12:00:00")}` : "";
     const groupes = new Map();
     for (const r of duJour) {
-      const ref = r.special ? "Spécial du mois" : nomPainComplet(r.painId);
+      const ref = (r.special ? "Spécial — " : "") + nomPainComplet(r.painId);
       if (!groupes.has(ref)) groupes.set(ref, []);
       groupes.get(ref).push(r);
     }
