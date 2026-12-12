@@ -365,6 +365,8 @@ function majHistorique() {
   const c = $("credit");
   if (donnees.credit > 0) {
     c.innerHTML = `<div class="credit">Votre crédit : <b>${donnees.credit.toFixed(2).replace(".", ",")} €</b> — il sera déduit de vos prochaines commandes.</div>`;
+  } else if (donnees.credit < 0) {
+    c.innerHTML = `<div class="credit">Impayé de commandes précédentes : <b>${Math.abs(donnees.credit).toFixed(2).replace(".", ",")} €</b> — prévoyez de le régler avec votre prochaine commande.</div>`;
   } else { c.innerHTML = ""; }
   const ul = $("monHist");
   if (!donnees.monHistorique || !donnees.monHistorique.length) {
