@@ -286,16 +286,26 @@ function afficherGrille() {
           }
           col.appendChild(div);
         } else {
-          const b = document.createElement("button");
-          b.className = "pain";
-          b.disabled = !ouvert;
-          const sel2 = panier.some((x) => !x.special && x.jour === jour && x.creneauIdx === i);
-          if (sel2) b.classList.add("selectionne");
-          b.innerHTML = `<b>${p.nom}</b>
-            <small>${p.poids}</small>
-            <span class="prix">${prixTxt(p)}</span>`;
-          b.onclick = () => toggle(jour, i);
-          col.appendChild(b);
+          // pain simple : boutons +/- comme les variations
+          const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && !x.painId);
+          const div = document.createElement("div");
+          div.className = "pain select-groupe" + (it ? " selectionne" : "");
+          div.innerHTML = `<div class="var-ligne"><span><b>${p.nom}</b>${p.poids ? " — " + p.poids : ""} — ${prixTxt(p)}</span>
+            <span class="qte-cercle">${ouvert ? `<button class="cercle" data-sminus="${i}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${ouvert ? `<button class="cercle" data-splus="${i}">+</button>` : ""}</span></div>`;
+          if (ouvert) {
+            div.querySelectorAll("[data-splus]").forEach((b) => b.onclick = () => {
+              const it2 = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && !x.painId);
+              if (it2) it2.qte = Math.min(5, it2.qte + 1);
+              else panier.push({ jour, creneauIdx: i, qte: 1 });
+              majPanier(); afficherGrille();
+            });
+            div.querySelectorAll("[data-sminus]").forEach((b) => b.onclick = () => {
+              const it2 = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && !x.painId);
+              if (it2) { it2.qte--; if (it2.qte <= 0) panier.splice(panier.indexOf(it2), 1); }
+              majPanier(); afficherGrille();
+            });
+          }
+          col.appendChild(div);
         }
       });
       if (!ouvert) col.innerHTML += `<p class="ferme-note">Réservations fermées (délai dépassé)</p>`;
