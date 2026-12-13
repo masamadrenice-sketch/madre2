@@ -36,6 +36,7 @@
   tr.annulee td { color: #9a938c; }
   tr.annulee .btn { opacity: 0.55; }
   .badge.credit { background: #e4ead9; color: #3d5a2f; }
+  .btn.mini.vert { background: #3d5a2f; color: #fff; }
   .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
   .bloc { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
@@ -379,7 +380,7 @@ function lignePain(p, variation) {
   return tr;
 }
 
-const STATUTS = { confirmee: "Confirmée", retiree: "Retirée", annulee: "Annulée" };
+const STATUTS = { confirmee: "Confirmée", retiree: "Livré", annulee: "Annulée" };
 
 const JOURS_ORDRE = ["Mardi", "Jeudi", "Samedi"];
 
@@ -418,10 +419,11 @@ function afficherRes() {
     return;
   }
   const actions = (r) => `
-      <td>${r.statut === "confirmee" ? `<button class="btn mini" data-retiree="${r.id}">Retirée</button>
-        <button class="btn mini ro" data-annulee="${r.id}">Annuler</button>` : ""}
+      <td>${r.statut === "confirmee" ? `<button class="btn mini ro" data-annulee="${r.id}">Annuler</button>
+        <button class="btn mini" data-retiree="${r.id}">Livré</button>` : ""}
+        ${r.statut === "retiree" ? `<button class="btn mini vert" disabled>Livré</button>` : ""}
         ${r.statut === "annulee" ? `<button class="btn mini ro" data-rsuppr="${r.id}">Supprimer</button>` : ""}
-        <button class="btn mini" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}</button></td>`;
+        <button class="btn mini${r.reglee ? " vert" : ""}" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}</button></td>`;
   for (const jour of JOURS_ORDRE) {
     const duJour = donnees.reservations.filter((r) => jourRes(r) === jour);
     if (!duJour.length) continue;
