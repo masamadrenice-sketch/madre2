@@ -57,6 +57,10 @@
   .pain:disabled { opacity: 0.5; cursor: not-allowed; }
   .pain small { display: block; opacity: 0.7; font-size: 0.8rem; }
   .pain .prix { font-weight: bold; color: var(--marron); }
+  .bloc-demande { background: var(--carte); border: 1px solid var(--bordure); border-radius: 12px; padding: 14px 16px; margin: 18px 0; }
+  .bloc-demande h3 { color: var(--marron); margin: 0 0 4px; }
+  .bloc-demande .btn { margin-top: 8px; padding: 8px 18px; font-size: 0.9rem; }
+  .demande-item { font-size: 0.88rem; padding: 6px 0; border-bottom: 1px solid var(--bordure); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .var-ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.9rem; }
   .qte-cercle { display: inline-flex; align-items: center; gap: 7px; }
   .qte-nb { min-width: 14px; text-align: center; }
@@ -119,6 +123,14 @@
     <p class="sous-titre">Cliquez sur un pain pour l'ajouter à votre sélection, ajustez les quantités avec les + et −, puis validez avec le bouton Réserver. MADRE les mettra de côté pour vous.<br>Les réservations ferment 2 jours avant le retrait, à 21h.</p>
     <div id="grille" class="grille">Chargement…</div>
 
+    <div class="bloc-demande">
+      <h3>Une envie hors calendrier ?</h3>
+      <p class="sous-titre">Dites-nous ce qui vous ferait plaisir : on essaie de l'arranger pour cette semaine, ou on le glisse dans la suivante.</p>
+      <textarea id="demandeTxt" maxlength="30" rows="2" placeholder="Ex. un pain au levain de 1 kg le samedi" style="width:100%;max-width:420px;padding:10px 12px;border-radius:10px;border:1px solid var(--bordure);font-family:inherit;font-size:0.95rem"></textarea>
+      <button id="envoyerDemande" class="btn">Envoyer la demande</button>
+      <div id="mesDemandes"></div>
+    </div>
+
     <div class="selection">
       <h3>Votre sélection (<span id="nb">0</span>)<span id="totalPanier"></span></h3>
       <ul id="panier"></ul>
@@ -178,6 +190,7 @@ function ouvrirSite() {
   majPanier();
   majMesRes();
   majHistorique();
+  majDemandes();
 }
 
 function montrerPorte() {
@@ -395,6 +408,23 @@ function majHistorique() {
     ul.appendChild(li);
   }
 }
+
+function majDemandes() {
+  const c = $("mesDemandes");
+  const mes = donnees.mesDemandes || [];
+  if (!mes.length) { c.innerHTML = ""; return; }
+  c.innerHTML = mes.slice(-5).reverse().map((d) =>
+    `<div class="demande-item"><span>"${d.texte.replace(/</g, "&lt;")}"</span><span>${d.statut === "prise en compte" ? "Prise en compte" : "Envoy" + String.fromCharCode(233) + "e"}</span></div>`).join("");
+}
+
+$("envoyerDemande").onclick = async () => {
+  const txt = $("demandeTxt").value;
+  const rep = await fetch("/api/demande", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: membre.code, texte: txt }) });
+  const j = await rep.json();
+  if (!rep.ok) { alert(j.erreur || "Erreur"); return; }
+  $("demandeTxt").value = "";
+  await rafraichir();
+};
 
 async function majMesRes() {
   const ul = $("mesRes");
