@@ -31,6 +31,7 @@
   .btn.mini { padding: 4px 10px; font-size: 0.78rem; border-radius: 16px; }
   #resGroupes > div { margin-bottom: 30px; }
   #resGroupes h3 { margin: 4px 0 2px; }
+  tr.sous-var td { background: #f8f5f0; color: var(--marron-clair); font-size: 0.8rem; padding: 4px 6px 4px 22px; border-bottom: 1px solid var(--bordure); }
   tr.entete-pain td { background: var(--beige-fonce); color: var(--marron); text-transform: uppercase;
                       font-size: 0.78rem; letter-spacing: 0.5px; }
   tr.annulee td { color: #9a938c; }
@@ -484,14 +485,15 @@ function afficherRes() {
         const p = donnees.pains.find((x) => x.id === r.painId);
         if (p && p.parent) variations.set(r.painId, (variations.get(r.painId) || 0) + r.qte);
       }
-      let sous = "";
-      if (variations.size) {
-        sous = `<div style="font-weight:normal;text-transform:none;letter-spacing:0;font-size:0.78rem;opacity:0.9">` +
-          [...variations.entries()].map(([vid, q]) => { const v = donnees.pains.find((x) => x.id === vid); return (v ? (v.poids || v.nom) : "?") + " × " + q; }).join(" · ") + `</div>`;
+      html += `<tr class="entete-pain"><td colspan="4">${(special ? "Spécial — " : "") + (bp ? bp.nom : "?")} — ${tot}</td></tr>`;
+      for (const [vid, q] of variations) {
+        const v = donnees.pains.find((x) => x.id === vid);
+        html += `<tr class="sous-var"><td colspan="4">↳ ${v ? (v.poids || v.nom) : "?"} — ${q}</td></tr>`;
       }
-      html += `<tr class="entete-pain"><td colspan="4">${(special ? "Spécial — " : "") + (bp ? bp.nom : "?")} — ${tot}${sous}</td></tr>`;
       for (const r of liste) {
-        html += `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}><td><b><u style="cursor:pointer" data-membre="${r.membreId}" data-ligne="${r.id}">${r.prenom || "—"}</u></b>${r.payeParCredit ? ' <span class="badge credit">crédit</span>' : ""}</td><td>${r.qte}</td>
+        const vp = donnees.pains.find((x) => x.id === r.painId);
+        const vTxt = vp && vp.parent ? (vp.poids || vp.nom) : "";
+        html += `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}><td><b><u style="cursor:pointer" data-membre="${r.membreId}" data-ligne="${r.id}">${r.prenom || "—"}</u></b>${r.payeParCredit ? ' <span class="badge credit">crédit</span>' : ""}</td><td>${vTxt ? vTxt + " · " : ""}${r.qte}</td>
           <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>
           <tr id="det-${r.id}" style="display:none"><td colspan="4" style="background:#faf8f5">${detailMembre(r.membreId)}</td></tr>`;
       }
