@@ -465,16 +465,31 @@ function afficherRes() {
     if (!duJour.length) continue;
     const d = donnees.dates && donnees.dates[jour];
     const dt = d ? `, ${dateTxt(d + "T12:00:00")}` : "";
+    const baseId = (id) => { const p = donnees.pains.find((x) => x.id === id); return p && p.parent ? p.parent : id; };
     const groupes = new Map();
     for (const r of duJour) {
-      const ref = (r.special ? "Spécial — " : "") + nomPainComplet(r.painId);
-      if (!groupes.has(ref)) groupes.set(ref, []);
-      groupes.get(ref).push(r);
+      const base = (r.special ? "S|" : "") + baseId(r.painId);
+      if (!groupes.has(base)) groupes.set(base, []);
+      groupes.get(base).push(r);
     }
     let html = `<h3>${jour}${dt}</h3><table><thead><tr><th>Prénom</th><th>Qté</th><th>Statut</th><th></th></tr></thead><tbody>`;
-    for (const [ref, liste] of groupes) {
-      const tot = liste.filter((r) => r.statut !== "annulee").reduce((n, r) => n + r.qte, 0);
-      html += `<tr class="entete-pain"><td colspan="4">${ref} — ${tot}</td></tr>`;
+    for (const [base, liste] of groupes) {
+      const special = base.startsWith("S|");
+      const pid = special ? base.slice(2) : base;
+      const bp = donnees.pains.find((x) => x.id === pid);
+      const actives = liste.filter((r) => r.statut !== "annulee");
+      const tot = actives.reduce((n, r) => n + r.qte, 0);
+      const variations = new Map();
+      for (const r of actives) {
+        const p = donnees.pains.find((x) => x.id === r.painId);
+        if (p && p.parent) variations.set(r.painId, (variations.get(r.painId) || 0) + r.qte);
+      }
+      let sous = "";
+      if (variations.size) {
+        sous = `<div style="font-weight:normal;text-transform:none;letter-spacing:0;font-size:0.78rem;opacity:0.9">` +
+          [...variations.entries()].map(([vid, q]) => { const v = donnees.pains.find((x) => x.id === vid); return (v ? (v.poids || v.nom) : "?") + " × " + q; }).join(" · ") + `</div>`;
+      }
+      html += `<tr class="entete-pain"><td colspan="4">${(special ? "Spécial — " : "") + (bp ? bp.nom : "?")} — ${tot}${sous}</td></tr>`;
       for (const r of liste) {
         html += `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}><td><b><u style="cursor:pointer" data-membre="${r.membreId}" data-ligne="${r.id}">${r.prenom || "—"}</u></b>${r.payeParCredit ? ' <span class="badge credit">crédit</span>' : ""}</td><td>${r.qte}</td>
           <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>
