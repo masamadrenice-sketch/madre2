@@ -89,6 +89,7 @@
     <nav class="onglets">
       <button class="onglet actif" data-o="reservations">Réservations</button>
       <button class="onglet" data-o="planning">Planning</button>
+      <button class="onglet" data-o="demandes">Demandes</button>
       <button class="onglet" data-o="pains">Pains</button>
       <button class="onglet" data-o="historique">Historique</button>
       <button class="onglet" data-o="membres">Membres</button>
@@ -121,6 +122,11 @@
 
     </div>
 
+    <div class="contenu-onglet" id="ong-demandes">
+    <h2>Demandes spéciales</h2>
+    <p class="sous-titre">Pains demandés hors calendrier. Marquez-les pris en compte une fois arrangés ou glissés dans la semaine suivante.</p>
+    <table><thead><tr><th>Date</th><th>Prénom</th><th>Demande</th><th>Statut</th><th></th></tr></thead><tbody id="demandesBody"></tbody></table>
+    </div>
     <div class="contenu-onglet" id="ong-pains">
     <h2>Références pains</h2>
     <p class="sous-titre">Modifiez les noms, formats, prix. « Varier » crée une sous-référence (format ou garniture) affichée en menu déroulant chez vos membres. Ces valeurs sont visibles par vos membres ; les quantités ne le sont pas.</p>
@@ -228,6 +234,35 @@ function painNom(id) { const p = pain(id); return p ? p.nom : "(réf. supprimée
 function prixTxt(p) { return Number(p).toFixed(2).replace(".", ",") + " €"; }
 function dateTxt(iso) { return new Date(iso).toLocaleDateString("fr-FR"); }
 
+function afficherDemandes() {
+  const t = $("demandesBody");
+  const ds = donnees.demandes || [];
+  t.innerHTML = "";
+  if (!ds.length) {
+    t.innerHTML = `<tr><td colspan="5" class="vide">Aucune demande pour l'instant</td></tr>`;
+    return;
+  }
+  for (const d of [...ds].reverse()) {
+    const tr = document.createElement("tr");
+    const dt = d.date ? d.date.slice(0, 10).split("-").reverse().join("/") : "";
+    tr.innerHTML = `<td>${dt}</td><td><b>${d.nom || "—"}</b></td>
+      <td>"${String(d.texte || "").replace(/</g, "&lt;")}"</td>
+      <td>${d.statut === "prise en compte" ? '<span class="badge retiree">Prise en compte</span>' : '<span class="badge">Nouvelle</span>'}</td>
+      <td>
+        ${d.statut === "prise en compte" ? "" : `<button class="btn small" data-dok="${d.id}">Prise en compte</button>`}
+        <button class="btn small ro" data-dsuppr="${d.id}">Supprimer</button></td>`;
+    t.appendChild(tr);
+  }
+  t.querySelectorAll("[data-dok]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/demande-statut", { id: b.dataset.dok, statut: "prise en compte" });
+    charger();
+  });
+  t.querySelectorAll("[data-dsuppr]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/demande-suppr", { id: b.dataset.dsuppr });
+    charger();
+  });
+}
+
 async function charger() {
   donnees = await api("/api/admin/etat");
   remplirSelects();
@@ -235,6 +270,7 @@ async function charger() {
   afficherSpecial();
   afficherPains();
   afficherRes();
+  afficherDemandes();
   afficherHist();
   afficherMembres();
 }
