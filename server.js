@@ -63,6 +63,7 @@ function charger() {
   if (!db.reservations) db.reservations = [];
   if (!db.historique) db.historique = [];
   if (!db.membres) db.membres = [];
+  if (!Array.isArray(db.demandes)) db.demandes = [];
   if (!Array.isArray(db.speciaux)) {
     db.speciaux = db.special ? [{ painId: db.special.painId, capacite: Math.max(1, Number(db.special.capacite) || 10) }] : [];
   }
@@ -216,7 +217,20 @@ const server = http.createServer(async (req, res) => {
         .filter((r) => r.membreId === m.id)
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
       credit: Number(m.credit) || 0,
+      mesDemandes: db.demandes.filter((d) => d.membreId === m.id),
     });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/demande") {
+    const b = await lireBody(req);
+    const membre = trouverMembre(b.code);
+    if (!membre) return envoyer(res, 401, { erreur: "Code membre requis" });
+    const texte = String(b.texte || "").trim().slice(0, 30);
+    if (!texte) return envoyer(res, 400, { erreur: "Dites-nous ce qui vous ferait plaisir" });
+    const d = { id: crypto.randomUUID(), membreId: membre.id, nom: membre.nom, texte, statut: "nouvelle", date: new Date().toISOString() };
+    db.demandes.push(d);
+    sauver();
+    return envoyer(res, 200, { ok: true, demande: d });
   }
 
   if (req.method === "POST" && url.pathname === "/api/annuler") {
@@ -357,6 +371,7 @@ const server = http.createServer(async (req, res) => {
         reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r })),
         speciaux: db.speciaux.map((sp) => ({ ...sp, restants: specialRestants(sp.painId) })),
         membres: db.membres,
+        demandes: db.demandes,
         historique: db.historique.filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
       });
     }
@@ -454,6 +469,21 @@ const server = http.createServer(async (req, res) => {
         r.payeParCredit = false;
       }
       r.statut = b.statut;
+      sauver();
+      return envoyer(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/admin/demande-statut") {
+      const b = await lireBody(req);
+      const d = db.demandes.find((x) => x.id === b.id);
+      if (!d) return envoyer(res, 404, { erreur: "Demande inconnue" });
+      d.statut = b.statut === "prise en compte" ? "prise en compte" : "nouvelle";
+      sauver();
+      return envoyer(res, 200, { ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/admin/demande-suppr") {
+      const b = await lireBody(req);
+      db.demandes = db.demandes.filter((x) => x.id !== b.id);
       sauver();
       return envoyer(res, 200, { ok: true });
     }
