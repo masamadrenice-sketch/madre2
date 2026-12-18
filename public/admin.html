@@ -156,13 +156,12 @@
 
     <div class="contenu-onglet" id="ong-historique">
     <h2>Historique (2 dernières semaines)</h2>
-    <p class="sous-titre">Cliquez sur Date, Prénom, Membre ou Référence pour trier.</p>
+    <p class="sous-titre">Cliquez sur Date, Prénom ou Référence pour consulter les totaux.</p>
     <table><thead><tr>
       <th data-tri="date">Date <span id="fl-date"></span></th>
       <th data-tri="prenom">Prénom <span id="fl-prenom"></span></th>
-      <th data-tri="nom">Membre <span id="fl-nom"></span></th>
       <th data-tri="ref">Référence <span id="fl-ref"></span></th>
-      <th>Qté</th><th>Statut</th><th>Règlement</th></tr></thead>
+      <th>Qté</th><th>Prix</th><th>Statut</th><th>Règlement</th></tr></thead>
       <tbody id="histBody"></tbody></table>
 
     </div>
@@ -533,7 +532,7 @@ function afficherRes() {
 let triHist = { cle: "date", sens: -1 };
 
 function majFleches() {
-  for (const k of ["date", "prenom", "nom", "ref"]) {
+  for (const k of ["date", "prenom", "ref"]) {
     const f = $("fl-" + k);
     if (f) f.textContent = triHist.cle === k ? (triHist.sens === 1 ? "▲" : "▼") : "";
   }
@@ -543,8 +542,7 @@ function trierHist(liste) {
   const cle = triHist.cle, sens = triHist.sens;
   const val = (r) => {
     if (cle === "date") return String(r.date);
-    if (cle === "prenom") return (r.prenom || "").toLowerCase();
-    if (cle === "nom") return (r.nom || "").toLowerCase();
+    if (cle === "prenom") return (r.prenom || r.nom || "").toLowerCase();
     return painNom(r.painId).toLowerCase();
   };
   return [...liste].sort((a, b) => val(a).localeCompare(val(b), "fr") * sens);
@@ -558,19 +556,68 @@ function afficherHist() {
     t.innerHTML = `<tr><td colspan="7" class="vide">Pas d'historique récent</td></tr>`;
     return;
   }
-  for (const r of trierHist(donnees.historique)) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${dateTxt(r.date)}</td><td>${r.prenom || "—"}</td><td>${r.nom}</td>
-      <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
-      <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
-      <td><button class="btn small" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`;
-    t.appendChild(tr);
+  const client = (r) => r.prenom || r.nom || "—";
+  const refTxt = (r) => (r.special ? "Spécial : " : "") + nomPainComplet(r.painId);
+  const totaux = (ls) => {
+    let q = 0, mt = 0;
+    for (const r of ls) { q += r.qte; mt = Math.round((mt + prixRes(r)) * 100) / 100; }
+    return { q, mt };
+  };
+  const groupes = (ls, clef) => {
+    const g = {};
+    for (const r of ls) { const k = clef(r); (g[k] = g[k] || []).push(r); }
+    return Object.keys(g).sort((a, b) => a.localeCompare(b, "fr") * triHist.sens).map((k) => ({ titre: k, lignes: g[k] }));
+  };
+  let vues;
+  if (triHist.cle === "date") {
+    vues = groupes(donnees.historique, (r) => String(r.date)).map((g) => ({
+      titre: dateTxt(g.titre), lignes: g.lignes,
+      sous: groupes(g.lignes, refTxt),
+    }));
+  } else if (triHist.cle === "prenom") {
+    vues = groupes(donnees.historique, client).map((g) => ({
+      titre: g.titre, lignes: [...g.lignes].sort((a, b) => refTxt(a).localeCompare(refTxt(b), "fr")),
+      sous: null,
+    }));
+  } else {
+    vues = groupes(donnees.historique, refTxt).map((g) => ({
+      titre: g.titre, lignes: g.lignes,
+      sous: groupes(g.lignes, client),
+    }));
   }
+  let totQ = 0, totMt = 0;
+  for (const v of vues) {
+    const g = totaux(v.lignes);
+    totQ += g.q; totMt = Math.round((totMt + g.mt) * 100) / 100;
+    t.insertAdjacentHTML("beforeend",
+      `<tr class="entete-pain"><td colspan="7">${v.titre} — ${g.q} unité${g.q > 1 ? "s" : ""} — ${prixTxt(g.mt)}</td></tr>`);
+    if (v.sous) {
+      for (const s of v.sous) {
+        const st = totaux(s.lignes);
+        t.insertAdjacentHTML("beforeend",
+          `<tr class="sous-var"><td colspan="7">↳ ${s.titre} — ${st.q} unité${st.q > 1 ? "s" : ""} — ${prixTxt(st.mt)}</td></tr>`);
+        for (const r of s.lignes) ligneHist(r);
+      }
+    } else {
+      for (const r of v.lignes) ligneHist(r);
+    }
+  }
+  t.insertAdjacentHTML("beforeend",
+    `<tr class="entete-pain"><td colspan="7">Total — ${totQ} unité${totQ > 1 ? "s" : ""} — ${prixTxt(totMt)}</td></tr>`);
   t.querySelectorAll("[data-hreglee]").forEach((b) => b.onclick = async () => {
     const r = donnees.historique.find((x) => x.id === b.dataset.hreglee);
     await api("/api/admin/reservation-reglee", { id: b.dataset.hreglee, reglee: !r.reglee });
     charger();
   });
+}
+
+function ligneHist(r) {
+  $("histBody").insertAdjacentHTML("beforeend",
+    `<tr><td>${dateTxt(r.date)}</td><td>${r.prenom || r.nom || "—"}</td>
+      <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
+      <td>${prixTxt(prixRes(r))}</td>
+      <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
+      <td><button class="btn small" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
 }
 
 document.querySelectorAll("[data-tri]").forEach((th) => th.onclick = () => {
