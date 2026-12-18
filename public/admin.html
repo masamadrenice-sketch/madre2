@@ -352,7 +352,9 @@ function parentsPains() { return donnees.pains.filter((x) => !x.parent); }
 function nomPainComplet(id) {
   const p = donnees.pains.find((x) => x.id === id);
   if (!p) return "";
-  return p.parent ? p.nom + " — " + p.poids : p.nom;
+  if (!p.parent) return p.nom;
+  const parent = donnees.pains.find((x) => x.id === p.parent);
+  return (parent ? parent.nom + " — " : "") + p.nom + (p.poids ? " — " + p.poids : "");
 }
 
 function afficherPains() {
