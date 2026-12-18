@@ -365,6 +365,11 @@ const server = http.createServer(async (req, res) => {
         programme[j] = (db.programme[j] || []).map((c, i) => ({ ...c, reserves: reserves(j, i), restants: restants(j, i), ouvert: ouvert(j) }));
       }
       const limite14 = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
+      // jours deja passes de la semaine en cours : visibles dans l'historique sans attendre la fin de semaine
+      const passees = db.reservations.filter((r) => {
+        const d = db.semaine && (r.special ? db.semaine.Mardi : db.semaine[r.jour]);
+        return d && diffJours(d) < 0;
+      });
       return envoyer(res, 200, {
         pains: db.pains, jours: JOURS, programme, dates: db.semaine,
         ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
@@ -372,7 +377,7 @@ const server = http.createServer(async (req, res) => {
         speciaux: db.speciaux.map((sp) => ({ ...sp, restants: specialRestants(sp.painId) })),
         membres: db.membres,
         demandes: db.demandes,
-        historique: db.historique.filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
+        historique: [...db.historique, ...passees].filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
       });
     }
 
