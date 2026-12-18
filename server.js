@@ -241,12 +241,13 @@ const server = http.createServer(async (req, res) => {
     if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
     if (r.statut !== "confirmee") return envoyer(res, 400, { erreur: "Réservation déjà traitée" });
     if (!ouvert(r.special ? "Mardi" : r.jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
-    // recrediter le membre si la commande annulee avait ete reglee par credit
+    // recrediter le membre du montant preleve si la commande annulee n'a pas encore ete reglee
     const m = db.membres.find((x) => x.id === r.membreId);
-    if (r.reglee && r.payeParCredit && m) {
+    if ((r.debite || r.payeParCredit) && !r.reglee && m) {
       const painRef = db.pains.find((x) => x.id === r.painId);
       const montant = Math.round(((painRef ? painRef.prix : 0) * r.qte) * 100) / 100;
       m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
+      r.debite = false;
       r.payeParCredit = false;
     }
     r.statut = "annulee";
@@ -331,21 +332,17 @@ const server = http.createServer(async (req, res) => {
       }
     }
     db.reservations.push(...nouvelles);
-    // reglement par credit des que le credit couvre la commande
+    // reglement systematique : la commande est toujours debitee du compte (credit ou dette)
     const total = nouvelles.reduce((sum, x) => {
       const pr = db.pains.find((y) => y.id === x.painId);
       return Math.round((sum + (pr ? pr.prix : 0) * x.qte) * 100) / 100;
     }, 0);
     const creditAvant = Math.round((Number(membre.credit) || 0) * 100) / 100;
-    let creditUtilise = 0, solde = total, regleeParCredit = false;
-    if (total > 0 && creditAvant >= total) {
-      membre.credit = Math.round((creditAvant - total) * 100) / 100;
-      for (const x of nouvelles) { x.reglee = true; x.payeParCredit = true; }
-      creditUtilise = total; solde = 0; regleeParCredit = true;
-    } else if (total > 0 && creditAvant > 0) {
-      membre.credit = 0;
-      creditUtilise = creditAvant; solde = Math.round((total - creditAvant) * 100) / 100;
-    }
+    membre.credit = Math.round((creditAvant - total) * 100) / 100;
+    const creditUtilise = Math.max(0, Math.min(creditAvant, total));
+    const solde = Math.max(0, Math.round((total - creditAvant) * 100) / 100);
+    const regleeParCredit = total > 0 && creditAvant >= total;
+    for (const x of nouvelles) { x.debite = true; }
     sauver();
     return envoyer(res, 200, { ok: true, reservations: nouvelles, total, creditUtilise, solde, nouveauCredit: membre.credit, regleeParCredit });
   }
@@ -463,14 +460,15 @@ const server = http.createServer(async (req, res) => {
       const b = await lireBody(req);
       const r = db.reservations.find((x) => x.id === b.id) || db.historique.find((x) => x.id === b.id);
       if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
-      // recrediter le membre si on annule une commande reglee par credit
-      if (b.statut === "annulee" && r.statut !== "annulee" && r.reglee && r.payeParCredit) {
+      // recrediter le membre du montant preleve si on annule une commande non reglee
+      if (b.statut === "annulee" && r.statut !== "annulee" && (r.debite || r.payeParCredit) && !r.reglee) {
         const m = db.membres.find((x) => x.id === r.membreId);
         if (m) {
           const painRef = db.pains.find((x) => x.id === r.painId);
           const montant = Math.round(((painRef ? painRef.prix : 0) * r.qte) * 100) / 100;
           m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
         }
+        r.debite = false;
         r.payeParCredit = false;
       }
       r.statut = b.statut;
@@ -514,19 +512,17 @@ const server = http.createServer(async (req, res) => {
       const montant = Math.round(((painRef ? painRef.prix : 0) * r.qte) * 100) / 100;
       const m = db.membres.find((x) => x.id === r.membreId);
       if (b.reglee && !r.reglee) {
-        // règlement automatique par crédit si le crédit du membre suffit
-        if (m && montant > 0 && (Number(m.credit) || 0) >= montant) {
-          m.credit = Math.round(((Number(m.credit) || 0) - montant) * 100) / 100;
-          r.payeParCredit = true;
-        } else {
-          r.payeParCredit = false;
+        // marquee reglee : le montant preleve sur le compte est restitue (reglement au retrait)
+        if (m && r.debite) {
+          m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
+          r.debite = false;
         }
       } else if (!b.reglee && r.reglee) {
-        // décocher : rendre le crédit si la commande avait été réglée par crédit
-        if (r.payeParCredit && m) {
-          m.credit = Math.round(((Number(m.credit) || 0) + montant) * 100) / 100;
+        // decocher : le montant est de nouveau porte sur le compte
+        if (m && r.debite === false && r.statut !== "annulee") {
+          m.credit = Math.round(((Number(m.credit) || 0) - montant) * 100) / 100;
+          r.debite = true;
         }
-        r.payeParCredit = false;
       }
       r.reglee = !!b.reglee;
       sauver();
