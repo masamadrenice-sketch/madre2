@@ -462,10 +462,19 @@ function afficherRes() {
         ${r.statut === "retiree" ? `<button class="btn mini vert" disabled>Livré</button>` : ""}
         ${r.statut === "annulee" ? `<button class="btn mini ro" data-rsuppr="${r.id}">Supprimer</button>` : ""}
         <button class="btn mini${r.reglee ? " vert" : ""}" data-reglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}</button></td>`;
-  for (const jour of JOURS_ORDRE) {
-    const duJour = donnees.reservations.filter((r) => jourRes(r) === jour);
+  const groupesDate = new Map();
+  for (const r of donnees.reservations) {
+    const jour = jourRes(r);
+    const dv = r.dateLivraison || (donnees.dates && donnees.dates[jour]);
+    const k = dv || ("9999-" + jour);
+    if (!groupesDate.has(k)) groupesDate.set(k, { jour, d: dv, liste: [] });
+    groupesDate.get(k).liste.push(r);
+  }
+  for (const k of [...groupesDate.keys()].sort()) {
+    const g = groupesDate.get(k);
+    const jour = g.jour, duJour = g.liste;
     if (!duJour.length) continue;
-    const d = donnees.dates && donnees.dates[jour];
+    const d = g.d;
     const dt = d ? `, ${dateTxt(d + "T12:00:00")}` : "";
     const baseId = (id) => { const p = donnees.pains.find((x) => x.id === id); return p && p.parent ? p.parent : id; };
     const groupes = new Map();
