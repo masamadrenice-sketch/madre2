@@ -403,7 +403,7 @@ function majHistorique() {
     const p = painInfo(r.painId);
     const li = document.createElement("li");
     li.className = "ligne-hist";
-    li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])}</span>
+    li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])}</span>
       <span class="${r.reglee ? "reglee" : "non-reglee"}">${r.reglee ? (r.payeParCredit ? "Réglée (crédit)" : "Réglée") : "À régler"}</span>`;
     ul.appendChild(li);
   }
@@ -437,7 +437,7 @@ async function majMesRes() {
     const p = painInfo(r.painId);
     const ouvertRes = donnees.ouverts[r.special ? "Mardi" : r.jour];
     const li = document.createElement("li");
-    li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(donnees.dates[r.jour])} · × ${r.qte}</span>
+    li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])} · × ${r.qte}</span>
       <span class="qte">${ouvertRes ? `
         <button data-r="moins" data-id="${r.id}">−</button>
         <button data-r="plus" data-id="${r.id}">+</button>
