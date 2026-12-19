@@ -212,9 +212,11 @@ const server = http.createServer(async (req, res) => {
       nom: m.nom, membreId: m.id, pains: painsPublics(), jours: JOURS,
       programme, ouverts, dates: db.semaine,
       speciaux: db.speciaux.map((sp) => ({ painId: sp.painId, restants: specialRestants(sp.painId), ouvert: ouvert("Mardi") })),
-      mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee"),
+      mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee")
+        .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) })),
       monHistorique: db.historique
         .filter((r) => r.membreId === m.id)
+        .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) }))
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
       credit: Number(m.credit) || 0,
       mesDemandes: db.demandes.filter((d) => d.membreId === m.id),
@@ -364,13 +366,13 @@ const server = http.createServer(async (req, res) => {
       const limite14 = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
       // jours deja passes de la semaine en cours : visibles dans l'historique sans attendre la fin de semaine
       const passees = db.reservations.filter((r) => {
-        const d = db.semaine && (r.special ? db.semaine.Mardi : db.semaine[r.jour]);
+        const d = r.dateLivraison || (db.semaine && (r.special ? db.semaine.Mardi : db.semaine[r.jour]));
         return d && diffJours(d) < 0;
       });
       return envoyer(res, 200, {
         pains: db.pains, jours: JOURS, programme, dates: db.semaine,
         ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
-        reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r })),
+        reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) })),
         speciaux: db.speciaux.map((sp) => ({ ...sp, restants: specialRestants(sp.painId) })),
         membres: db.membres,
         demandes: db.demandes,
@@ -539,8 +541,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/api/admin/nouvelle-semaine") {
-      db.historique.push(...db.reservations);
-      db.reservations = [];
+      // les commandes des jours encore a venir restent affichees jusqu'a leur date passee
+      const ancienne = db.semaine;
+      const dateLivr = (r) => r.dateLivraison || (ancienne && (r.special ? ancienne.Mardi : ancienne[r.jour]));
+      const gardees = db.reservations.filter((r) => { const d = dateLivr(r); return d && diffJours(d) >= 0; });
+      for (const r of gardees) { if (!r.dateLivraison) r.dateLivraison = dateLivr(r); }
+      db.historique.push(...db.reservations.filter((r) => !gardees.includes(r)));
+      db.reservations = gardees;
       db.programme = { Mardi: [], Jeudi: [], Samedi: [] }; // semaine vierge
       db.semaine = semaineSuivante();
       sauver();
