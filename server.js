@@ -68,6 +68,28 @@ function charger() {
     db.speciaux = db.special ? [{ painId: db.special.painId, capacite: Math.max(1, Number(db.special.capacite) || 10) }] : [];
   }
   if (!db.semaine) db.semaine = semaineEnCours();
+  // Migration : reprendre les commandes de l'historique dont le jour de livraison n'est pas encore passe
+  if (Array.isArray(db.historique) && db.historique.length) {
+    const ecarts = { Mardi: 0, Jeudi: 2, Samedi: 4 };
+    const nomsJ = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const repris = [];
+    db.historique = db.historique.filter((r) => {
+      if (!r || !r.jour || !r.date || r.dateLivraison) return true;
+      let v = {};
+      try {
+        const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(r.date));
+        for (const p of parts) v[p.type] = p.value;
+      } catch (e) { return true; }
+      const js = nomsJ[v.weekday] ?? 0;
+      const mardi = Date.UTC(Number(v.year), Number(v.month) - 1, Number(v.day) - ((js - 2 + 7) % 7));
+      const dateStr = new Date(mardi + (ecarts[r.special ? "Mardi" : r.jour] || 0) * 86400000).toISOString().slice(0, 10);
+      if (diffJours(dateStr) < 0) return true;
+      r.dateLivraison = dateStr;
+      repris.push(r);
+      return false;
+    });
+    if (repris.length) db.reservations.push(...repris);
+  }
   // Migration v2 : recharger le catalogue si l'ancienne version était en place
   if (!db.v2) {
     db.pains = PAINS_INITIAUX.map((p) => ({ ...p }));
