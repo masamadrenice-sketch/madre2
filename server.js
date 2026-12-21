@@ -560,13 +560,11 @@ const server = http.createServer(async (req, res) => {
       let jour = String(b.jour || "");
       const p = db.pains.find((x) => x.id === b.painId);
       if (!p) return envoyer(res, 400, { erreur: "Référence inconnue" });
-      const special = db.speciaux.some((sp) => sp.painId === p.id || sp.painId === p.parent);
-      if (special) jour = "Mardi";
       if (!JOURS.includes(jour)) return envoyer(res, 400, { erreur: "Jour inconnu" });
       const qte = Math.max(1, Math.min(99, Number(b.qte) || 1));
       const r = {
         id: crypto.randomUUID(), nom: m.nom, prenom: m.nom, membreId: m.id,
-        jour, special: special || undefined, painId: p.id, qte,
+        jour, painId: p.id, qte,
         statut: "confirmee", date: new Date().toISOString(),
         dateLivraison: db.semaine && db.semaine[jour], debite: true,
       };
