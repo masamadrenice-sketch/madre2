@@ -303,13 +303,16 @@ function majFormAjoutRes() {
   const selM = $("mResMembre"), selJ = $("mResJour"), selP = $("mResPain");
   const curM = selM.value, curP = selP.value;
   selM.innerHTML = "";
-  for (const m of donnees.membres) selM.add(new Option(m.nom + " (" + m.code + ")", m.id));
+  const membres = [...donnees.membres].sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr", { sensitivity: "base" }));
+  for (const m of membres) selM.add(new Option(m.nom + " (" + m.code + ")", m.id));
   if ([...selM.options].some((o) => o.value === curM)) selM.value = curM;
   if (!selJ.options.length) for (const j of donnees.jours) selJ.add(new Option(j, j));
   selP.innerHTML = "";
-  for (const p of donnees.pains) {
-    const t = p.parent ? "— " + p.nom + (p.poids ? " — " + p.poids : "") : p.nom;
-    selP.add(new Option(t + " (" + prixTxt(p.prix) + ")", p.id));
+  const parents = parentsPains().sort((a, b) => a.nom.localeCompare(b.nom, "fr", { sensitivity: "base" }));
+  for (const p of parents) {
+    selP.add(new Option(p.nom + " (" + prixTxt(p.prix) + ")", p.id));
+    const vars = donnees.pains.filter((x) => x.parent === p.id).sort((a, b) => a.nom.localeCompare(b.nom, "fr", { sensitivity: "base" }));
+    for (const v of vars) selP.add(new Option("— " + v.nom + (v.poids ? " — " + v.poids : "") + " (" + prixTxt(v.prix) + ")", v.id));
   }
   if ([...selP.options].some((o) => o.value === curP)) selP.value = curP;
 }
@@ -536,7 +539,7 @@ function afficherRes() {
       }
       html += `<tr class="entete-pain"><td colspan="4">${(special ? "Spécial — " : "") + (bp ? bp.nom : "?")} — ${tot}</td></tr>`;
       const ligneClient = (r, indente) => `<tr${r.statut === "annulee" ? ' class="annulee"' : ""}>
-          <td style="padding-left:${indente ? 36 : 6}px"><b><u style="cursor:pointer" data-membre="${r.membreId}" data-ligne="${r.id}">${r.prenom || "—"}</u></b>${r.payeParCredit ? ' <span class="badge credit">crédit</span>' : ""} : ${r.qte} unité${r.qte > 1 ? "s" : ""}</td>
+          <td style="padding-left:${indente ? 36 : 6}px"><b><u style="cursor:pointer" data-membre="${r.membreId}" data-ligne="${r.id}">${r.prenom || "—"}</u></b>${(() => { const m = donnees.membres.find((x) => x.id === r.membreId); return m ? ` <small style="opacity:0.7">(${m.code})</small>` : ""; })()}${r.payeParCredit ? ' <span class="badge credit">crédit</span>' : ""} : ${r.qte} unité${r.qte > 1 ? "s" : ""}</td>
           <td></td>
           <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>${actions(r)}</tr>
           <tr id="det-${r.id}" style="display:none"><td colspan="4" style="background:#faf8f5">${detailMembre(r.membreId)}</td></tr>`;
