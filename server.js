@@ -553,6 +553,30 @@ const server = http.createServer(async (req, res) => {
       return envoyer(res, 200, { ok: true, credit: m ? m.credit : 0, montant });
     }
 
+    if (req.method === "POST" && url.pathname === "/api/admin/reservation-ajouter") {
+      const b = await lireBody(req);
+      const m = db.membres.find((x) => x.id === b.membreId);
+      if (!m) return envoyer(res, 400, { erreur: "Membre inconnu" });
+      let jour = String(b.jour || "");
+      const p = db.pains.find((x) => x.id === b.painId);
+      if (!p) return envoyer(res, 400, { erreur: "Référence inconnue" });
+      const special = db.speciaux.some((sp) => sp.painId === p.id || sp.painId === p.parent);
+      if (special) jour = "Mardi";
+      if (!JOURS.includes(jour)) return envoyer(res, 400, { erreur: "Jour inconnu" });
+      const qte = Math.max(1, Math.min(99, Number(b.qte) || 1));
+      const r = {
+        id: crypto.randomUUID(), nom: m.nom, prenom: m.nom, membreId: m.id,
+        jour, special: special || undefined, painId: p.id, qte,
+        statut: "confirmee", date: new Date().toISOString(),
+        dateLivraison: db.semaine && db.semaine[jour], debite: true,
+      };
+      const montant = Math.round(((Number(p.prix) || 0) * qte) * 100) / 100;
+      m.credit = Math.round(((Number(m.credit) || 0) - montant) * 100) / 100;
+      db.reservations.push(r);
+      sauver();
+      return envoyer(res, 200, { ok: true, credit: m.credit, montant });
+    }
+
     if (req.method === "POST" && url.pathname === "/api/admin/membre-credit") {
       const b = await lireBody(req);
       const m = db.membres.find((x) => x.id === b.id);
