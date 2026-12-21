@@ -38,6 +38,7 @@
   tr.annulee .btn { opacity: 0.55; }
   .badge.credit { background: #e4ead9; color: #3d5a2f; }
   .btn.mini.vert { background: #3d5a2f; color: #fff; }
+  .btn.mini.reglee { background: #e4ead9; color: #3d5a2f; border: none; }
   .erreur { background: #fbeaea; border: 1px solid #a33327; color: #a33327; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
   .bloc { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
@@ -670,7 +671,7 @@ function ligneHist(r) {
       <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
       <td>${prixTxt(prixRes(r))}</td>
       <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
-      <td><button class="btn mini${r.reglee ? " vert" : ""}" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
+      <td><button class="btn mini${r.reglee ? " reglee" : ""}" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
 }
 
 document.querySelectorAll("[data-tri]").forEach((th) => th.onclick = () => {
