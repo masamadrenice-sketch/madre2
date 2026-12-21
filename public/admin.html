@@ -670,7 +670,7 @@ function ligneHist(r) {
       <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
       <td>${prixTxt(prixRes(r))}</td>
       <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
-      <td><button class="btn small" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
+      <td><button class="btn mini${r.reglee ? " vert" : ""}" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
 }
 
 document.querySelectorAll("[data-tri]").forEach((th) => th.onclick = () => {
