@@ -146,6 +146,17 @@
 
     <div class="contenu-onglet actif" id="ong-reservations">
     <h2>Réservations de la semaine</h2>
+    <form class="bloc" id="formAjoutRes">
+      <h3>Ajouter une commande manuellement</h3>
+      <div class="ligne">
+        <div><label>Membre</label><select id="mResMembre"></select></div>
+        <div><label>Jour</label><select id="mResJour"></select></div>
+        <div><label>Référence</label><select id="mResPain"></select></div>
+        <div><label>Quantité</label><input id="mResQte" type="number" min="1" max="99" value="1" style="width:70px"></div>
+        <div style="align-self:flex-end"><button class="btn" type="submit">Ajouter</button></div>
+      </div>
+      <p class="sous-titre">Utile pour les commandes prises après les délais ; le montant est débité du compte du membre.</p>
+    </form>
     <div id="resGroupes"></div>
 
     <h2>Semaine terminée ?</h2>
@@ -270,6 +281,7 @@ async function charger() {
   afficherSpecial();
   afficherPains();
   afficherRes();
+  majFormAjoutRes();
   afficherDemandes();
   afficherHist();
   afficherMembres();
@@ -286,6 +298,33 @@ function remplirSelects() {
     $("sPain").add(new Option(p.nom, p.id));
   });
 }
+
+function majFormAjoutRes() {
+  const selM = $("mResMembre"), selJ = $("mResJour"), selP = $("mResPain");
+  const curM = selM.value, curP = selP.value;
+  selM.innerHTML = "";
+  for (const m of donnees.membres) selM.add(new Option(m.nom + " (" + m.code + ")", m.id));
+  if ([...selM.options].some((o) => o.value === curM)) selM.value = curM;
+  if (!selJ.options.length) for (const j of donnees.jours) selJ.add(new Option(j, j));
+  selP.innerHTML = "";
+  for (const p of donnees.pains) {
+    const t = p.parent ? "— " + p.nom + (p.poids ? " — " + p.poids : "") : p.nom;
+    selP.add(new Option(t + " (" + prixTxt(p.prix) + ")", p.id));
+  }
+  if ([...selP.options].some((o) => o.value === curP)) selP.value = curP;
+}
+
+$("formAjoutRes").onsubmit = async (e) => {
+  e.preventDefault();
+  const rep = await api("/api/admin/reservation-ajouter", {
+    membreId: $("mResMembre").value,
+    jour: $("mResJour").value,
+    painId: $("mResPain").value,
+    qte: Number($("mResQte").value) || 1,
+  });
+  if (rep && rep.erreur) { alert(rep.erreur); return; }
+  await charger();
+};
 
 function afficherJours() {
   const c = $("jours");
