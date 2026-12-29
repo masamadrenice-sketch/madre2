@@ -56,6 +56,7 @@
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bordure); font-size: 0.9rem; }
   th { color: var(--marron); }
   td input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.9rem; width: 100%; max-width: 160px; }
+  td textarea { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bordure); font-family: inherit; font-size: 0.85rem; resize: vertical; }
   .badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 12px; background: var(--beige-fonce); color: var(--marron); }
   .badge.retiree { background: #e4ead9; color: #3d5a2f; }
   .badge.annulee { background: #fbeaea; color: #a33327; }
@@ -141,7 +142,7 @@
         <button type="submit" class="btn small">Ajouter</button>
       </div>
     </form>
-    <table id="tblP"><thead><tr><th>Nom</th><th>Format</th><th>Prix (€)</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
+    <table id="tblP"><thead><tr><th>Photo</th><th>Nom</th><th>Format</th><th>Prix (€)</th><th>Description</th><th>Ingrédients</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
 
     </div>
 
@@ -400,12 +401,47 @@ function nomPainComplet(id) {
   return (parent ? parent.nom + " — " : "") + p.nom + (p.poids ? " — " + p.poids : "");
 }
 
+const inputPhoto = document.createElement("input");
+inputPhoto.type = "file"; inputPhoto.accept = "image/*"; inputPhoto.style.display = "none";
+document.body.appendChild(inputPhoto);
+function redimImage(fichier, maxW) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, maxW / img.width);
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = reject;
+      img.src = fr.result;
+    };
+    fr.onerror = reject;
+    fr.readAsDataURL(fichier);
+  });
+}
+inputPhoto.onchange = async () => {
+  const f = inputPhoto.files[0];
+  if (!f) return;
+  try {
+    const photo = await redimImage(f, 300);
+    const rep = await api("/api/admin/pain-photo", { id: inputPhoto.dataset.target, photo });
+    if (rep && rep.erreur) { alert(rep.erreur); return; }
+  } catch (e) { alert("Impossible de lire cette image"); return; }
+  inputPhoto.value = "";
+  await charger();
+};
+
 function afficherPains() {
   const t = $("painsBody");
   t.innerHTML = "";
   const parents = parentsPains();
   if (!parents.length) {
-    t.innerHTML = `<tr><td colspan="4" class="vide">Aucune référence pour l'instant</td></tr>`;
+    t.innerHTML = `<tr><td colspan="7" class="vide">Aucune référence pour l'instant</td></tr>`;
     return;
   }
   for (const p of parents) {
@@ -423,15 +459,22 @@ function afficherPains() {
     for (const ligne of lignes) {
       const id = ligne.querySelector('[data-f="nom"]').dataset.id;
       const p = donnees.pains.find((x) => x.id === id);
+      const desc = ligne.querySelector('[data-f="description"]');
+      const ing = ligne.querySelector('[data-f="ingredients"]');
       await api("/api/admin/pain", {
         id,
         nom: ligne.querySelector('[data-f="nom"]').value,
         poids: ligne.querySelector('[data-f="poids"]').value,
         prix: Number(ligne.querySelector('[data-f="prix"]').value),
         parent: p && p.parent ? p.parent : null,
+        ...(desc ? { description: desc.value, ingredients: ing.value } : {}),
       });
     }
     charger();
+  });
+  t.querySelectorAll("[data-pphoto]").forEach((b) => b.onclick = () => {
+    inputPhoto.dataset.target = b.dataset.pphoto;
+    inputPhoto.click();
   });
   t.querySelectorAll("[data-pdel]").forEach((b) => b.onclick = async () => {
     if (!confirm("Supprimer cette référence ? Ses variations et créneaux du planning disparaîtront aussi.")) return;
@@ -447,12 +490,20 @@ function afficherPains() {
   });
 }
 
+const escTxt = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
 function lignePain(p, variation) {
   const tr = document.createElement("tr");
   if (variation) { tr.style.background = "var(--beige)"; tr.dataset.pvarrow = "1"; tr.dataset.pid = p.id; }
-  tr.innerHTML = `<td style="${variation ? "padding-left:34px" : ""}">${variation ? "↳ " : ""}<input data-f="nom" data-id="${p.id}" value="${p.nom.replace(/"/g, "&quot;")}"></td>
-      <td><input data-f="poids" data-id="${p.id}" value="${p.poids}" placeholder="${variation ? "Format ou garniture" : ""}" style="max-width:140px"></td>
+  tr.innerHTML = `<td>${variation ? '<span style="font-size:0.75rem;opacity:0.65;font-style:italic">parent</span>' :
+      `<img src="${p.photo || ""}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover;border:1px solid var(--bordure);background:var(--beige);display:${p.photo ? "inline-block" : "none"}">
+       <button class="btn small" data-pphoto="${p.id}">Photo</button>`}</td>
+      <td style="${variation ? "padding-left:10px" : ""}">${variation ? "↳ " : ""}<input data-f="nom" data-id="${p.id}" value="${escTxt(p.nom)}"></td>
+      <td><input data-f="poids" data-id="${p.id}" value="${escTxt(p.poids)}" placeholder="${variation ? "Format ou garniture" : ""}" style="max-width:140px"></td>
       <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
+      ${variation ? '<td colspan="2" style="font-size:0.78rem;opacity:0.65;font-style:italic">Hérite de la photo, de la description et des ingrédients</td>' :
+      `<td><textarea data-f="description" data-id="${p.id}" rows="2" style="width:100%;max-width:220px" placeholder="Courte description affichée au client">${escTxt(p.description)}</textarea></td>
+       <td><textarea data-f="ingredients" data-id="${p.id}" rows="2" style="width:100%;max-width:220px" placeholder="Farine, eau, levain, sel…">${escTxt(p.ingredients)}</textarea></td>`}
       <td>
         ${variation ? "" : `<button class="btn small" data-psave="${p.id}">Enregistrer</button>
         <button class="btn small" data-pvar="${p.id}">Varier</button>`}
