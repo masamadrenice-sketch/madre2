@@ -41,7 +41,8 @@
   .special-ligne h3 { color: var(--marron); font-size: 1.05rem; margin: 0 0 2px; }
   .special-ligne p { margin: 0; font-size: 0.85rem; }
 
-  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .jour:nth-child(1) { grid-column: 1 / -1; }
   .jour { background: #f4f1ed; border: 1px solid var(--bordure); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(107,74,47,0.08); }
   .jour h3 { color: var(--marron); font-size: 1.05rem; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 2px solid var(--beige-fonce); }
   .jour.ferme { opacity: 0.6; }
@@ -84,10 +85,10 @@
   .bloc-demande .btn { margin-top: 8px; padding: 8px 18px; font-size: 0.9rem; }
   .demande-item { font-size: 0.88rem; padding: 6px 0; border-bottom: 1px solid var(--bordure); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .var-ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.9rem; }
-  .qte-cercle { display: inline-flex; align-items: center; gap: 7px; }
+  .qte-cercle { display: inline-flex; align-items: center; gap: 4px; }
   .qte-nb { min-width: 14px; text-align: center; }
-  .cercle { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--marron); background: none;
-             color: var(--marron); font-size: 1.1rem; line-height: 1; cursor: pointer; font-family: inherit;
+  .cercle { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--marron); background: none;
+             color: var(--marron); font-size: 0.68rem; line-height: 1; cursor: pointer; font-family: inherit;
              display: inline-flex; align-items: center; justify-content: center;
              -webkit-tap-highlight-color: transparent; appearance: none; }
   .cercle:hover { background: var(--beige); }
@@ -100,7 +101,15 @@
   .selection { background: var(--beige-fonce); border-radius: 12px; padding: 18px; margin-top: 26px; }
   .selection ul { list-style: none; }
   .selection li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordure); }
-  .qte button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 1rem; }
+  .qte button { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 0.68rem; line-height: 1; padding: 0; }
+  #mesRes button[disabled] { opacity: 0.45; cursor: not-allowed; }
+  @media (max-width: 640px) {
+    .cercle { width: 22px; height: 22px; font-size: 0.95rem; }
+    .qte button { width: 22px; height: 22px; font-size: 0.9rem; }
+    .qte-cercle { gap: 7px; }
+    .grille { grid-template-columns: 1fr; }
+    .jour:nth-child(1) { grid-column: auto; }
+  }
   .champ-prenom { margin-top: 14px; }
   .champ-prenom input { padding: 11px 12px; border-radius: 10px; border: 1px solid var(--bordure); font-size: 1rem; font-family: inherit; width: 100%; max-width: 340px; }
   .voile { position: fixed; inset: 0; background: rgba(62,47,32,0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
@@ -469,14 +478,13 @@ async function majMesRes() {
   ul.innerHTML = "";
   for (const r of donnees.mesReservations) {
     const p = painInfo(r.painId);
-    const ouvertRes = donnees.ouverts[r.special ? "Mardi" : r.jour];
+    const annulable = r.annulable === true;
     const li = document.createElement("li");
     li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])} · × ${r.qte}</span>
-      <span class="qte">${ouvertRes ? `
-        <button data-r="moins" data-id="${r.id}">−</button>
-        <button data-r="plus" data-id="${r.id}">+</button>
-        <button data-r="annuler" data-id="${r.id}" style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>` :
-        `<span class="ferme-note">délai dépassé</span>`}
+      <span class="qte">
+        <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
+        <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
+        <button data-r="annuler" data-id="${r.id}"${annulable ? "" : " disabled"} style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>${annulable ? "" : `<span class="ferme-note">délai dépassé</span>`}
       </span>`;
     ul.appendChild(li);
   }
