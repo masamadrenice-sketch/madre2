@@ -143,6 +143,13 @@ function baseSpeciale(painId) {
   return p && p.parent ? p.parent : painId;
 }
 
+function moisCourant() {
+  const p = parisParts();
+  return p.annee + "-" + String(p.mois).padStart(2, "0");
+}
+function moisValide(m) { return /^\d{4}-\d{2}$/.test(m) && Number(m.slice(5, 7)) >= 1 && Number(m.slice(5, 7)) <= 12; }
+function moisDuSp(sp) { return sp.mois || moisCourant(); }
+
 function specialRestants(painId) {
   const sp = db.speciaux.find((x) => x.painId === painId);
   if (!sp) return 0;
@@ -244,7 +251,9 @@ const server = http.createServer(async (req, res) => {
     return envoyer(res, 200, {
       nom: m.nom, membreId: m.id, pains: painsPublics(), jours: JOURS,
       programme, ouverts, dates: db.semaine,
-      speciaux: db.speciaux.map((sp) => ({ painId: sp.painId, restants: specialRestants(sp.painId), ouvert: ouvert("Mardi") })),
+      speciaux: db.speciaux
+        .filter((sp) => moisDuSp(sp) === moisCourant())
+        .map((sp) => ({ painId: sp.painId, restants: specialRestants(sp.painId), ouvert: ouvert("Mardi") })),
       mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee")
         .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]), annulable: ouvertRes(r) })),
       monHistorique: db.historique
@@ -406,7 +415,9 @@ const server = http.createServer(async (req, res) => {
         pains: db.pains, jours: JOURS, programme, dates: db.semaine,
         ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
         reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) })),
-        speciaux: db.speciaux.map((sp) => ({ ...sp, restants: specialRestants(sp.painId) })),
+        speciaux: db.speciaux
+          .map((sp) => ({ ...sp, mois: moisDuSp(sp), restants: moisDuSp(sp) === moisCourant() ? specialRestants(sp.painId) : sp.capacite }))
+          .sort((a, b) => (a.mois < b.mois ? -1 : a.mois > b.mois ? 1 : 0)),
         membres: db.membres,
         demandes: db.demandes,
         historique: [...db.historique, ...passees].filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
@@ -493,19 +504,25 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/admin/special") {
       const b = await lireBody(req);
-      if (!b.painId) { db.speciaux = []; sauver(); return envoyer(res, 200, { ok: true }); }
+      const mois = moisValide(b.mois) ? b.mois : moisCourant();
+      if (!b.painId) {
+        db.speciaux = db.speciaux.filter((x) => moisDuSp(x) !== mois);
+        sauver();
+        return envoyer(res, 200, { ok: true });
+      }
       if (!db.pains.find((p) => p.id === b.painId)) return envoyer(res, 400, { erreur: "Pain inconnu" });
       const capacite = Math.max(1, Number(b.capacite) || 10);
-      const sp = db.speciaux.find((x) => x.painId === b.painId);
+      const sp = db.speciaux.find((x) => x.painId === b.painId && moisDuSp(x) === mois);
       if (sp) sp.capacite = capacite;
-      else db.speciaux.push({ painId: b.painId, capacite });
+      else db.speciaux.push({ painId: b.painId, capacite, mois });
       sauver();
       return envoyer(res, 200, { ok: true });
     }
 
     if (req.method === "POST" && url.pathname === "/api/admin/special-suppr") {
       const b = await lireBody(req);
-      db.speciaux = db.speciaux.filter((x) => x.painId !== b.painId);
+      const mois = moisValide(b.mois) ? b.mois : moisCourant();
+      db.speciaux = db.speciaux.filter((x) => !(x.painId === b.painId && moisDuSp(x) === mois));
       sauver();
       return envoyer(res, 200, { ok: true });
     }
