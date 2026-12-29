@@ -208,7 +208,14 @@ function ouvert(jour) {
 }
 
 function painsPublics() {
-  return db.pains.map((p) => ({ id: p.id, nom: p.nom, poids: p.poids, prix: p.prix, parent: p.parent || null }));
+  return db.pains.map((p) => {
+    const par = p.parent ? db.pains.find((x) => x.id === p.parent) : null;
+    const src = par && !par.parent ? par : p;
+    return {
+      id: p.id, nom: p.nom, poids: p.poids, prix: p.prix, parent: p.parent || null,
+      photo: src.photo || null, description: src.description || "", ingredients: src.ingredients || "",
+    };
+  });
 }
 
 /* ---------- API ---------- */
@@ -440,14 +447,33 @@ const server = http.createServer(async (req, res) => {
         if (!pp) return envoyer(res, 400, { erreur: "Référence parente inconnue" });
         parent = pp.id;
       }
+      const description = String(b.description == null ? "" : b.description).trim().slice(0, 300);
+      const ingredients = String(b.ingredients == null ? "" : b.ingredients).trim().slice(0, 500);
       if (b.id) {
         const p = db.pains.find((x) => x.id === b.id);
         if (!p) return envoyer(res, 404, { erreur: "Pain inconnu" });
         if (parent === p.id) return envoyer(res, 400, { erreur: "Une référence ne peut pas être sa propre variation" });
         p.nom = nom.slice(0, 80); p.poids = poids; p.prix = prix;
         if (parent !== undefined) p.parent = parent;
+        if (!p.parent) { p.description = description; p.ingredients = ingredients; }
       } else {
-        db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix, parent });
+        db.pains.push({ id: crypto.randomUUID().slice(0, 8), nom: nom.slice(0, 80), poids, prix, parent,
+          description: parent ? "" : description, ingredients: parent ? "" : ingredients });
+      }
+      sauver();
+      return envoyer(res, 200, { ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/admin/pain-photo") {
+      const b = await lireBody(req);
+      let p = db.pains.find((x) => x.id === b.id);
+      if (!p) return envoyer(res, 404, { erreur: "Pain inconnu" });
+      if (p.parent) p = db.pains.find((x) => x.id === p.parent) || p; // la photo se met sur l'ID principal
+      if (b.photo === null || b.photo === "") { p.photo = null; }
+      else {
+        const ph = String(b.photo);
+        if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(ph)) return envoyer(res, 400, { erreur: "Format d'image invalide" });
+        if (ph.length > 700000) return envoyer(res, 400, { erreur: "Image trop lourde (compresser max ~300px de large)" });
+        p.photo = ph;
       }
       sauver();
       return envoyer(res, 200, { ok: true });
