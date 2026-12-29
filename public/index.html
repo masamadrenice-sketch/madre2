@@ -57,6 +57,28 @@
   .pain:disabled { opacity: 0.5; cursor: not-allowed; }
   .pain small { display: block; opacity: 0.7; font-size: 0.8rem; }
   .pain .prix { font-weight: bold; color: var(--marron); }
+  .pain.select-groupe { display: flex; gap: 10px; align-items: flex-start; }
+  .pain .col-infos { flex: 1; min-width: 0; }
+  .vignette { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; border: 1px solid var(--bordure);
+              background: var(--beige); flex: none; display: block; }
+  .vignette.initiales { display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+                        font-weight: bold; color: var(--marron); letter-spacing: 1px; }
+  .pain .desc { display: block; opacity: 0.7; font-size: 0.8rem; font-style: italic; margin-top: 2px; }
+  .voir-produit { display: inline-block; margin: 4px 0 2px; font-size: 0.78rem; color: var(--marron-clair); text-decoration: underline;
+                  cursor: pointer; background: none; border: none; padding: 0; font-family: inherit; }
+  .voir-produit:hover { color: var(--marron); }
+  .fiche-produit { background: var(--carte); border: 2px solid var(--marron); border-radius: 12px; padding: 26px 20px;
+                   text-align: center; max-width: 420px; width: 100%; position: relative; max-height: 92vh; overflow: auto; }
+  .fiche-produit .photo-grande { width: 100%; max-height: 250px; object-fit: cover; border-radius: 10px; border: 1px solid var(--bordure); }
+  .fiche-produit .photo-grande.initiales { display: flex; align-items: center; justify-content: center; height: 180px;
+                   font-size: 2.2rem; font-weight: bold; color: var(--marron); background: var(--beige); letter-spacing: 3px; }
+  .fiche-produit h3 { color: var(--marron); font-size: 1.25rem; margin: 12px 0 2px; }
+  .fiche-produit .formats { opacity: 0.75; font-size: 0.88rem; margin: 6px 0; }
+  .fiche-produit .desc { font-style: italic; opacity: 0.85; font-size: 0.92rem; margin: 10px 0; }
+  .fiche-produit h4 { color: var(--marron); font-size: 0.82rem; letter-spacing: 1px; margin: 12px 0 4px; text-transform: uppercase; }
+  .fiche-produit .ing { font-size: 0.9rem; opacity: 0.85; text-align: left; }
+  .fermer-fiche { position: absolute; top: 8px; right: 12px; background: none; border: none; font-size: 1.35rem;
+                  color: var(--marron-clair); cursor: pointer; font-family: inherit; }
   .bloc-demande { background: var(--carte); border: 1px solid var(--bordure); border-radius: 12px; padding: 14px 16px; margin: 18px 0; }
   .bloc-demande h3 { color: var(--marron); margin: 0 0 4px; }
   .bloc-demande .btn { margin-top: 8px; padding: 8px 18px; font-size: 0.9rem; }
@@ -207,6 +229,16 @@ $("deco").onclick = () => { sessionStorage.removeItem("madre_membre"); location.
 function painInfo(id) { return donnees.pains.find((p) => p.id === id); }
 function nomComplet(p) { return p ? p.nom + (p.parent ? " — " + p.poids : "") : ""; }
 function prixTxt(p) { return p.prix.toFixed(2).replace(".", ",") + " €"; }
+const escHtml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const MOTS_COURTS = new Set(["de", "du", "des", "la", "le", "les", "au", "aux", "et", "en", "a", "à", "d", "l"]);
+function initiales(nom) {
+  const mots = String(nom || "").trim().split(/[\s'’-]+/).filter(Boolean).filter((m) => !MOTS_COURTS.has(m.toLowerCase()));
+  return (mots.slice(0, 2).map((m) => m[0].toUpperCase()).join("")) || "P";
+}
+function vignetteHTML(p) {
+  if (p.photo) return `<img class="vignette" src="${p.photo}" alt="${escHtml(p.nom)}">`;
+  return `<div class="vignette initiales">${initiales(p.nom)}</div>`;
+}
 
 function afficherSpecial() {
   const c = $("specialMois");
@@ -228,7 +260,7 @@ function afficherSpecial() {
     }).join("");
     const pris = panier.some((x) => x.special && x.painId === sp.painId);
     html += `<div class="special-ligne" style="${pris ? "border-left:3px solid var(--marron);padding-left:10px;" : ""}">
-      <div><h3>${p.nom}</h3>${lignes}</div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0">${vignetteHTML(p)}<div style="flex:1;min-width:0"><h3>${p.nom}</h3>${p.description ? `<span class="desc" style="display:block;opacity:0.7;font-size:0.8rem;font-style:italic;margin:2px 0">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}</div></div>
       ${sp.ouvert ? "" : '<span style="opacity:0.6;font-size:0.85rem">Fermé</span>'}
     </div>`;
   }
@@ -250,6 +282,7 @@ function afficherSpecial() {
   };
   c.querySelectorAll("[data-specplus]").forEach((b) => b.onclick = specAction(b, true));
   c.querySelectorAll("[data-specminus]").forEach((b) => b.onclick = specAction(b, false));
+  c.querySelectorAll("[data-voir]").forEach((b) => b.onclick = () => voirProduit(b.dataset.voir));
 }
 
 const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -283,7 +316,7 @@ function afficherGrille() {
           }).join("");
           const div = document.createElement("div");
           div.className = "pain select-groupe" + (pris ? " selectionne" : "");
-          div.innerHTML = `<b>${p.nom}</b>${lignes}`;
+          div.innerHTML = `${vignetteHTML(p)}<div class="col-infos"><b>${p.nom}</b>${p.description ? `<span class="desc">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}</div>`;
           if (ouvert) {
             div.querySelectorAll("[data-vplus]").forEach((b) => b.onclick = () => {
               const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === b.dataset.vplus);
@@ -303,8 +336,8 @@ function afficherGrille() {
           const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && !x.painId);
           const div = document.createElement("div");
           div.className = "pain select-groupe" + (it ? " selectionne" : "");
-          div.innerHTML = `<div class="var-ligne"><span><b>${p.nom}</b>${p.poids ? " — " + p.poids : ""} — ${prixTxt(p)}</span>
-            <span class="qte-cercle">${ouvert ? `<button class="cercle" data-sminus="${i}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${ouvert ? `<button class="cercle" data-splus="${i}">+</button>` : ""}</span></div>`;
+          div.innerHTML = `${vignetteHTML(p)}<div class="col-infos"><div class="var-ligne"><span><b>${p.nom}</b>${p.poids ? " — " + p.poids : ""} — ${prixTxt(p)}</span>
+            <span class="qte-cercle">${ouvert ? `<button class="cercle" data-sminus="${i}">−</button>` : ""}<b class="qte-nb">${it ? it.qte : 0}</b>${ouvert ? `<button class="cercle" data-splus="${i}">+</button>` : ""}</span></div>${p.description ? `<span class="desc">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button></div>`;
           if (ouvert) {
             div.querySelectorAll("[data-splus]").forEach((b) => b.onclick = () => {
               const it2 = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && !x.painId);
@@ -325,6 +358,7 @@ function afficherGrille() {
     }
     $("grille").appendChild(col);
   }
+  $("grille").querySelectorAll("[data-voir]").forEach((b) => b.onclick = () => voirProduit(b.dataset.voir));
 }
 
 function toggle(jour, i) {
@@ -515,6 +549,43 @@ $("valider").onclick = async () => {
   }
   montrerPorte();
 })();
+</script>
+<div class="voile" id="ficheVoile" style="display:none">
+  <div class="fiche-produit">
+    <button class="fermer-fiche" id="fermerFiche" title="Fermer">×</button>
+    <div id="fichePhoto"></div>
+    <h3 id="ficheNom"></h3>
+    <div class="formats" id="ficheFormats"></div>
+    <p class="desc" id="ficheDesc"></p>
+    <h4 id="titreIng">Ingrédients</h4>
+    <p class="ing" id="ficheIng"></p>
+    <button class="btn" id="fermerFicheBas" style="margin-top:14px">Fermer</button>
+  </div>
+</div>
+<script>
+function voirProduit(id) {
+  const p = painInfo(id);
+  if (!p) return;
+  const par = p.parent ? painInfo(p.parent) : p;
+  const fiche = par && !par.parent ? par : p;
+  $("fichePhoto").innerHTML = fiche.photo
+    ? `<img class="photo-grande" src="${fiche.photo}" alt="${escHtml(fiche.nom)}">`
+    : `<div class="photo-grande initiales">${initiales(fiche.nom)}</div>`;
+  $("ficheNom").textContent = fiche.nom;
+  const variations = donnees.pains.filter((x) => x.parent === fiche.id);
+  $("ficheFormats").innerHTML = variations.length
+    ? variations.map((v) => `${escHtml(v.nom)}${v.poids ? " — " + escHtml(v.poids) : ""} — <b>${prixTxt(v)}</b>`).join("<br>")
+    : `${fiche.poids ? escHtml(fiche.poids) + " — " : ""}<b>${prixTxt(fiche)}</b>`;
+  $("ficheDesc").textContent = fiche.description || "";
+  $("ficheDesc").style.display = fiche.description ? "" : "none";
+  $("titreIng").style.display = fiche.ingredients ? "" : "none";
+  $("ficheIng").textContent = fiche.ingredients || "";
+  $("ficheVoile").style.display = "flex";
+}
+const fermerFiche = () => { $("ficheVoile").style.display = "none"; };
+$("fermerFiche").onclick = fermerFiche;
+$("fermerFicheBas").onclick = fermerFiche;
+$("ficheVoile").onclick = (e) => { if (e.target.id === "ficheVoile") fermerFiche(); };
 </script>
 </body>
 </html>
