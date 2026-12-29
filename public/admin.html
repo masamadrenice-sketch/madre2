@@ -142,7 +142,7 @@
         <button type="submit" class="btn small">Ajouter</button>
       </div>
     </form>
-    <table id="tblP"><thead><tr><th>Photo</th><th>Nom</th><th>Format</th><th>Prix (€)</th><th>Description</th><th>Ingrédients</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
+    <table id="tblP"><thead><tr><th>Photo</th><th>Nom</th><th>Description</th><th>Ingrédients</th><th>Format</th><th>Prix (€)</th><th></th></tr></thead><tbody id="painsBody"></tbody></table>
 
     </div>
 
@@ -499,11 +499,11 @@ function lignePain(p, variation) {
       `<img src="${p.photo || ""}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover;border:1px solid var(--bordure);background:var(--beige);display:${p.photo ? "inline-block" : "none"}">
        <button class="btn small" data-pphoto="${p.id}">Photo</button>`}</td>
       <td style="${variation ? "padding-left:10px" : ""}">${variation ? "↳ " : ""}<input data-f="nom" data-id="${p.id}" value="${escTxt(p.nom)}"></td>
+      ${variation ? '<td colspan="2" style="font-size:0.78rem;opacity:0.65;font-style:italic">Hérite de la photo, de la description et des ingrédients</td>' :
+      `<td><textarea data-f="description" data-id="${p.id}" rows="4" style="width:100%;max-width:440px" placeholder="Courte description affichée au client">${escTxt(p.description)}</textarea></td>
+       <td><textarea data-f="ingredients" data-id="${p.id}" rows="4" style="width:100%;max-width:440px" placeholder="Farine, eau, levain, sel…">${escTxt(p.ingredients)}</textarea></td>`}
       <td><input data-f="poids" data-id="${p.id}" value="${escTxt(p.poids)}" placeholder="${variation ? "Format ou garniture" : ""}" style="max-width:140px"></td>
       <td><input data-f="prix" data-id="${p.id}" value="${p.prix}" style="max-width:80px"></td>
-      ${variation ? '<td colspan="2" style="font-size:0.78rem;opacity:0.65;font-style:italic">Hérite de la photo, de la description et des ingrédients</td>' :
-      `<td><textarea data-f="description" data-id="${p.id}" rows="2" style="width:100%;max-width:220px" placeholder="Courte description affichée au client">${escTxt(p.description)}</textarea></td>
-       <td><textarea data-f="ingredients" data-id="${p.id}" rows="2" style="width:100%;max-width:220px" placeholder="Farine, eau, levain, sel…">${escTxt(p.ingredients)}</textarea></td>`}
       <td>
         ${variation ? "" : `<button class="btn small" data-psave="${p.id}">Enregistrer</button>
         <button class="btn small" data-pvar="${p.id}">Varier</button>`}
