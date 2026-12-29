@@ -107,6 +107,13 @@
   #mesRes .recap-date { list-style: none; background: #fff; border: 1px solid var(--bordure); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
   .recap-titre { font-weight: bold; color: var(--marron); margin-bottom: 6px; }
   .recap-ligne { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 0; font-size: 0.9rem; }
+  .recap-item { padding: 4px 0; }
+  .recap-item.reglee { opacity: 0.75; }
+  .recap-ligne-pain { padding: 2px 0 4px; }
+  .badge-reglee { background: #e4ead9; color: #3d5a2f; border-radius: 6px; padding: 2px 8px; font-size: 0.72rem; font-weight: bold; }
+  .recap-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px; }
+  .recap-actions button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 0.9rem; line-height: 1; padding: 0; }
+  .recap-reglees { color: #3d5a2f; }
   .recap-soustotal { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 8px; }
   .recap-solde { color: #a33327; }
   .recap-total { font-size: 1rem; border-top: 2px solid var(--marron-clair); margin-top: 2px; padding-top: 8px; }
@@ -491,7 +498,7 @@ async function majMesRes() {
     const d = r.dateLivraison || donnees.dates[r.jour];
     (groupes[d] = groupes[d] || []).push(r);
   }
-  let total = 0;
+  let total = 0, reglees = 0;
   for (const d of Object.keys(groupes).sort()) {
     const r0 = groupes[d][0];
     let sousTotal = 0;
@@ -501,13 +508,15 @@ async function majMesRes() {
       const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
       const pu = p ? p.prix : 0;
       sousTotal += pu * r.qte;
+      if (r.reglee) reglees += pu * r.qte;
       const annulable = r.annulable === true;
-      return `<div class="recap-ligne"><span><b>${nomRes}</b> — ${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b></span>
-        <span class="qte">
+      return `<div class="recap-item${r.reglee ? " reglee" : ""}">
+        <div class="recap-ligne recap-ligne-pain"><span><b>${nomRes}</b> — ${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b></span>${r.reglee ? `<span class="badge-reglee">Réglée</span>` : ""}</div>
+        <div class="recap-actions">
           <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
           <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
           <button data-r="annuler" data-id="${r.id}"${annulable ? "" : " disabled"} style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>${annulable ? "" : `<span class="ferme-note">délai dépassé</span>`}
-        </span></div>`;
+        </div></div>`;
     }).join("");
     total += sousTotal;
     const li = document.createElement("li");
@@ -519,10 +528,11 @@ async function majMesRes() {
     const ph = painInfo(h.painId);
     return s + (ph ? ph.prix : 0) * h.qte;
   }, 0);
-  const du = total + soldeDu;
+  const du = total - reglees + soldeDu;
   const liFin = document.createElement("li");
   liFin.className = "recap-date recap-fin";
   liFin.innerHTML = (soldeDu > 0 ? `<div class="recap-ligne recap-solde"><span>Solde des commandes antérieures à régler</span><b>${euroTxt(soldeDu)}</b></div>` : "")
+    + (reglees > 0 ? `<div class="recap-ligne recap-reglees"><span>Déjà réglées</span><b>− ${euroTxt(reglees)}</b></div>` : "")
     + `<div class="recap-ligne recap-total"><span>Total dû</span><b>${euroTxt(du)}</b></div>`;
   ul.appendChild(liFin);
   ul.querySelectorAll("[data-r]").forEach((b) => b.onclick = async () => {
