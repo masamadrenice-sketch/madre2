@@ -267,8 +267,10 @@ function afficherSpecial() {
   const c = $("specialMois");
   c.innerHTML = "";
   if (!donnees.speciaux || !donnees.speciaux.length) return;
-  let html = `<div class="special-mois"><span class="etiquette">SPÉCIAL DU MOIS</span>
-    <p style="font-size:0.85rem;opacity:0.75;margin:6px 0 8px">Disponible chaque mardi</p>`;
+  const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  const moisCourant = MOIS[new Date().getMonth()];
+  let html = `<div class="special-mois"><span class="etiquette">SPÉCIAL DU MOIS : ${moisCourant.toUpperCase()}</span>
+    <p style="font-size:0.85rem;opacity:0.75;margin:6px 0 8px">Disponible chaque mardi jusqu'à la fin du mois</p>`;
   for (const sp of donnees.speciaux) {
     const p = painInfo(sp.painId);
     if (!p) continue;
