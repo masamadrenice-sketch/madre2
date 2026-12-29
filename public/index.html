@@ -103,16 +103,12 @@
   .selection li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordure); }
   .qte button { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 0.68rem; line-height: 1; padding: 0; }
   #mesRes button[disabled] { opacity: 0.45; cursor: not-allowed; }
-  #mesRes .titre-date { border-bottom: 2px solid var(--marron-clair); margin-top: 14px; font-size: 0.95rem; }
-  #mesRes .titre-date b { color: var(--marron); }
-  #mesResTotal { margin-top: 18px; }
-  .recap { background: var(--beige-fonce); border-radius: 14px; padding: 16px 18px; }
-  .recap-entete { font-weight: bold; color: var(--marron); margin-bottom: 10px; font-size: 1rem; }
-  .recap-date { background: var(--beige); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  #mesRes { padding: 0; }
+  #mesRes .recap-date { list-style: none; background: #fff; border: 1px solid var(--bordure); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
   .recap-titre { font-weight: bold; color: var(--marron); margin-bottom: 6px; }
-  .recap-ligne { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 0.9rem; }
-  .recap-soustotal { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 6px; }
-  .recap-solde { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 8px; }
+  .recap-ligne { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 0; font-size: 0.9rem; }
+  .recap-soustotal { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 8px; }
+  .recap-solde { color: #a33327; }
   .recap-total { font-size: 1rem; border-top: 2px solid var(--marron-clair); margin-top: 2px; padding-top: 8px; }
   .recap-total b { color: var(--marron); }
   @media (max-width: 640px) {
@@ -188,7 +184,6 @@
     <div class="contenu-perso actif" id="perso-commandes">
       <p class="sous-titre" style="margin-top:14px">Vous pouvez ajuster ou annuler vos commandes tant que le délai est ouvert.</p>
       <ul id="mesRes" style="list-style:none;"></ul>
-      <div id="mesResTotal"></div>
     </div>
     <div class="contenu-perso" id="perso-historique">
       <div id="credit"></div>
@@ -484,11 +479,19 @@ $("envoyerDemande").onclick = async () => {
 
 function euroTxt(n) { return n.toFixed(2).replace(".", ",") + " €"; }
 
-function recapMesRes(groupes) {
-  const boite = $("mesResTotal");
-  if (!boite) return;
+async function majMesRes() {
+  const ul = $("mesRes");
+  if (!donnees.mesReservations || !donnees.mesReservations.length) {
+    ul.innerHTML = `<li style="list-style:none;border:none;opacity:0.6;font-style:italic">Aucune réservation en cours.</li>`;
+    return;
+  }
+  ul.innerHTML = "";
+  const groupes = {};
+  for (const r of donnees.mesReservations) {
+    const d = r.dateLivraison || donnees.dates[r.jour];
+    (groupes[d] = groupes[d] || []).push(r);
+  }
   let total = 0;
-  let lignesDates = "";
   for (const d of Object.keys(groupes).sort()) {
     const r0 = groupes[d][0];
     let sousTotal = 0;
@@ -498,56 +501,30 @@ function recapMesRes(groupes) {
       const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
       const pu = p ? p.prix : 0;
       sousTotal += pu * r.qte;
-      return `<div class="recap-ligne"><span>${nomRes} · × ${r.qte}</span><span>${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b></span></div>`;
+      const annulable = r.annulable === true;
+      return `<div class="recap-ligne"><span><b>${nomRes}</b> — ${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b></span>
+        <span class="qte">
+          <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
+          <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
+          <button data-r="annuler" data-id="${r.id}"${annulable ? "" : " disabled"} style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>${annulable ? "" : `<span class="ferme-note">délai dépassé</span>`}
+        </span></div>`;
     }).join("");
     total += sousTotal;
-    lignesDates += `<div class="recap-date"><div class="recap-titre">${r0.special ? "Spécial du mois" : r0.jour}, ${dateTxt(d)}</div>${lignes}<div class="recap-ligne recap-soustotal"><span>Total ${r0.special ? "Spécial du mois" : r0.jour}</span><b>${euroTxt(sousTotal)}</b></div></div>`;
-  }
-  const solde = (donnees.credit || 0) + total;
-  const du = Math.max(0, total - solde);
-  boite.innerHTML = `<div class="recap">
-    <div class="recap-entete">Récapitulatif</div>
-    ${lignesDates}
-    <div class="recap-ligne recap-solde"><span>Solde des commandes antérieures${solde >= 0 ? " (crédit)" : ""}</span><b>${solde >= 0 ? "+" : "−"}${euroTxt(Math.abs(solde))}</b></div>
-    <div class="recap-ligne recap-total"><span>Total dû</span><b>${euroTxt(du)}</b></div>
-  </div>`;
-}
-
-async function majMesRes() {
-  const ul = $("mesRes");
-  if (!donnees.mesReservations || !donnees.mesReservations.length) {
-    ul.innerHTML = `<li style="border:none;opacity:0.6;font-style:italic">Aucune réservation en cours.</li>`;
-    recapMesRes({});
-    return;
-  }
-  ul.innerHTML = "";
-  const groupes = {};
-  for (const r of donnees.mesReservations) {
-    const d = r.dateLivraison || donnees.dates[r.jour];
-    (groupes[d] = groupes[d] || []).push(r);
-  }
-  for (const d of Object.keys(groupes).sort()) {
-    const r0 = groupes[d][0];
-    const liDate = document.createElement("li");
-    liDate.className = "titre-date";
-    liDate.innerHTML = `<b>${r0.special ? "Spécial du mois" : r0.jour}, ${dateTxt(d)}</b>`;
-    ul.appendChild(liDate);
-    for (const r of groupes[d]) {
-    const p = painInfo(r.painId);
-    const parent = p && p.parent ? donnees.pains.find((x) => x.id === p.parent) : null;
-    const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
-    const annulable = r.annulable === true;
     const li = document.createElement("li");
-    li.innerHTML = `<span><b>${nomRes}</b> · × ${r.qte}</span>
-      <span class="qte">
-        <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
-        <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
-        <button data-r="annuler" data-id="${r.id}"${annulable ? "" : " disabled"} style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>${annulable ? "" : `<span class="ferme-note">délai dépassé</span>`}
-      </span>`;
+    li.className = "recap-date";
+    li.innerHTML = `<div class="recap-titre">${r0.special ? "Spécial du mois" : r0.jour}, ${dateTxt(d)}</div>${lignes}<div class="recap-ligne recap-soustotal"><span>Total ${r0.special ? "Spécial du mois" : r0.jour}</span><b>${euroTxt(sousTotal)}</b></div>`;
     ul.appendChild(li);
-    }
   }
-  recapMesRes(groupes);
+  const soldeDu = (donnees.monHistorique || []).filter((h) => !h.reglee).reduce((s, h) => {
+    const ph = painInfo(h.painId);
+    return s + (ph ? ph.prix : 0) * h.qte;
+  }, 0);
+  const du = total + soldeDu;
+  const liFin = document.createElement("li");
+  liFin.className = "recap-date recap-fin";
+  liFin.innerHTML = (soldeDu > 0 ? `<div class="recap-ligne recap-solde"><span>Solde des commandes antérieures à régler</span><b>${euroTxt(soldeDu)}</b></div>` : "")
+    + `<div class="recap-ligne recap-total"><span>Total dû</span><b>${euroTxt(du)}</b></div>`;
+  ul.appendChild(liFin);
   ul.querySelectorAll("[data-r]").forEach((b) => b.onclick = async () => {
     const id = b.dataset.id;
     if (b.dataset.r === "annuler") {
