@@ -103,6 +103,8 @@
   .selection li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordure); }
   .qte button { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 0.68rem; line-height: 1; padding: 0; }
   #mesRes button[disabled] { opacity: 0.45; cursor: not-allowed; }
+  #mesRes .titre-date { border-bottom: 2px solid var(--marron-clair); margin-top: 14px; font-size: 0.95rem; }
+  #mesRes .titre-date b { color: var(--marron); }
   @media (max-width: 640px) {
     .cercle { width: 22px; height: 22px; font-size: 0.95rem; }
     .qte button { width: 22px; height: 22px; font-size: 0.9rem; }
@@ -476,19 +478,31 @@ async function majMesRes() {
     return;
   }
   ul.innerHTML = "";
+  const groupes = {};
   for (const r of donnees.mesReservations) {
+    const d = r.dateLivraison || donnees.dates[r.jour];
+    (groupes[d] = groupes[d] || []).push(r);
+  }
+  for (const d of Object.keys(groupes).sort()) {
+    const r0 = groupes[d][0];
+    const liDate = document.createElement("li");
+    liDate.className = "titre-date";
+    liDate.innerHTML = `<b>${r0.special ? "Spécial du mois" : r0.jour}, ${dateTxt(d)}</b>`;
+    ul.appendChild(liDate);
+    for (const r of groupes[d]) {
     const p = painInfo(r.painId);
     const parent = p && p.parent ? donnees.pains.find((x) => x.id === p.parent) : null;
     const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
     const annulable = r.annulable === true;
     const li = document.createElement("li");
-    li.innerHTML = `<span><b>${nomRes}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])} · × ${r.qte}</span>
+    li.innerHTML = `<span><b>${nomRes}</b> · × ${r.qte}</span>
       <span class="qte">
         <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
         <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
         <button data-r="annuler" data-id="${r.id}"${annulable ? "" : " disabled"} style="border:none;color:#a33327;background:none;cursor:pointer;font-family:inherit;text-decoration:underline">Annuler</button>${annulable ? "" : `<span class="ferme-note">délai dépassé</span>`}
       </span>`;
     ul.appendChild(li);
+    }
   }
   ul.querySelectorAll("[data-r]").forEach((b) => b.onclick = async () => {
     const id = b.dataset.id;
