@@ -269,7 +269,7 @@ function afficherSpecial() {
     }).join("");
     const pris = panier.some((x) => x.special && x.painId === sp.painId);
     html += `<div class="special-ligne" style="${pris ? "border-left:3px solid var(--marron);padding-left:10px;" : ""}">
-      <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0">${vignetteHTML(p)}<div style="flex:1;min-width:0"><h3>${p.nom}</h3>${p.description ? `<span class="desc" style="display:block;opacity:0.7;font-size:0.8rem;font-style:italic;margin:2px 0">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0">${vignetteHTML(p)}<div style="flex:1;min-width:0"><h3>${p.nom}</h3><button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}${p.description ? `<span class="desc" style="display:block;opacity:0.7;font-size:0.8rem;font-style:italic;margin:2px 0">${escHtml(p.description)}</span>` : ""}</div></div>
       ${sp.ouvert ? "" : '<span style="opacity:0.6;font-size:0.85rem">Fermé</span>'}
     </div>`;
   }
@@ -325,7 +325,7 @@ function afficherGrille() {
           }).join("");
           const div = document.createElement("div");
           div.className = "pain select-groupe" + (pris ? " selectionne" : "");
-          div.innerHTML = `${vignetteHTML(p)}<div class="col-infos"><b>${p.nom}</b>${p.description ? `<span class="desc">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}</div>`;
+          div.innerHTML = `${vignetteHTML(p)}<div class="col-infos"><b>${p.nom}</b><button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}${p.description ? `<span class="desc">${escHtml(p.description)}</span>` : ""}</div>`;
           if (ouvert) {
             div.querySelectorAll("[data-vplus]").forEach((b) => b.onclick = () => {
               const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === b.dataset.vplus);
@@ -478,9 +478,11 @@ async function majMesRes() {
   ul.innerHTML = "";
   for (const r of donnees.mesReservations) {
     const p = painInfo(r.painId);
+    const parent = p && p.parent ? donnees.pains.find((x) => x.id === p.parent) : null;
+    const nomRes = p ? (parent ? parent.id + " — " + nomComplet(p) : nomComplet(p)) : "";
     const annulable = r.annulable === true;
     const li = document.createElement("li");
-    li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])} · × ${r.qte}</span>
+    li.innerHTML = `<span><b>${nomRes}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])} · × ${r.qte}</span>
       <span class="qte">
         <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
         <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
