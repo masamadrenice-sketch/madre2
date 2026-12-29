@@ -269,7 +269,7 @@ function afficherSpecial() {
     }).join("");
     const pris = panier.some((x) => x.special && x.painId === sp.painId);
     html += `<div class="special-ligne" style="${pris ? "border-left:3px solid var(--marron);padding-left:10px;" : ""}">
-      <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0">${vignetteHTML(p)}<div style="flex:1;min-width:0"><h3>${p.nom}</h3><button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}${p.description ? `<span class="desc" style="display:block;opacity:0.7;font-size:0.8rem;font-style:italic;margin:2px 0">${escHtml(p.description)}</span>` : ""}</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0">${vignetteHTML(p)}<div style="flex:1;min-width:0"><h3>${p.nom}</h3>${lignes}${p.description ? `<span class="desc" style="display:block;opacity:0.7;font-size:0.8rem;font-style:italic;margin:2px 0">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button></div></div>
       ${sp.ouvert ? "" : '<span style="opacity:0.6;font-size:0.85rem">Fermé</span>'}
     </div>`;
   }
@@ -325,7 +325,7 @@ function afficherGrille() {
           }).join("");
           const div = document.createElement("div");
           div.className = "pain select-groupe" + (pris ? " selectionne" : "");
-          div.innerHTML = `${vignetteHTML(p)}<div class="col-infos"><b>${p.nom}</b><button class="voir-produit" data-voir="${p.id}">Voir le produit</button>${lignes}${p.description ? `<span class="desc">${escHtml(p.description)}</span>` : ""}</div>`;
+          div.innerHTML = `${vignetteHTML(p)}<div class="col-infos"><b>${p.nom}</b>${lignes}${p.description ? `<span class="desc">${escHtml(p.description)}</span>` : ""}<button class="voir-produit" data-voir="${p.id}">Voir le produit</button></div>`;
           if (ouvert) {
             div.querySelectorAll("[data-vplus]").forEach((b) => b.onclick = () => {
               const it = panier.find((x) => !x.special && x.jour === jour && x.creneauIdx === i && x.painId === b.dataset.vplus);
