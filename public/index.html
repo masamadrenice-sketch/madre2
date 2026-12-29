@@ -110,7 +110,7 @@
   .recap-item { padding: 4px 0; }
   .recap-ligne-pain { padding: 2px 0 4px; color: #2d2a26; }
   .badge-reglee { background: #e4ead9; color: #3d5a2f; border-radius: 6px; padding: 2px 8px; font-size: 0.72rem; font-weight: bold; }
-  .recap-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 2px 10px 6px 0; max-width: 100%; }
+  .recap-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 2px 60px 6px 0; max-width: 100%; }
   .recap-actions button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--marron-clair); background: #fff; cursor: pointer; font-weight: bold; font-size: 0.9rem; line-height: 1; padding: 0; }
   .recap-reglees { color: #3d5a2f; }
   .recap-soustotal { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 8px; }
@@ -510,7 +510,7 @@ async function majMesRes() {
       if (r.reglee) reglees += pu * r.qte;
       const annulable = r.annulable === true;
       return `<div class="recap-item${r.reglee ? " reglee" : ""}">
-        <div class="recap-ligne recap-ligne-pain"><span><b>${nomRes}</b> — ${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b></span>${r.reglee ? `<span class="badge-reglee">Réglée</span>` : ""}</div>
+        <div class="recap-ligne recap-ligne-pain"><span><b>${nomRes}</b> — ${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b>${r.reglee ? ` <span class="badge-reglee">Réglée</span>` : ""}</span></div>
         <div class="recap-actions">
           <button data-r="moins" data-id="${r.id}"${annulable ? "" : " disabled"}>−</button>
           <button data-r="plus" data-id="${r.id}"${annulable ? "" : " disabled"}>+</button>
