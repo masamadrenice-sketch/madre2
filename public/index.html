@@ -479,7 +479,7 @@ async function majMesRes() {
   for (const r of donnees.mesReservations) {
     const p = painInfo(r.painId);
     const parent = p && p.parent ? donnees.pains.find((x) => x.id === p.parent) : null;
-    const nomRes = p ? (parent ? parent.id + " — " + nomComplet(p) : nomComplet(p)) : "";
+    const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
     const annulable = r.annulable === true;
     const li = document.createElement("li");
     li.innerHTML = `<span><b>${nomRes}</b> — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])} · × ${r.qte}</span>
