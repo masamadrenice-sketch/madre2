@@ -202,6 +202,10 @@ function ouvertDate(dateStr) {
   if (d === 2) return parisParts().minutes <= 21 * 60;
   return false;
 }
+function ouvertRes(r) {
+  const d = r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]);
+  return d ? ouvertDate(d) : false;
+}
 function ouvert(jour) {
   if (!db.semaine || !db.semaine[jour]) return false;
   return ouvertDate(db.semaine[jour]);
@@ -242,7 +246,7 @@ const server = http.createServer(async (req, res) => {
       programme, ouverts, dates: db.semaine,
       speciaux: db.speciaux.map((sp) => ({ painId: sp.painId, restants: specialRestants(sp.painId), ouvert: ouvert("Mardi") })),
       mesReservations: db.reservations.filter((r) => r.membreId === m.id && r.statut === "confirmee")
-        .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) })),
+        .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]), annulable: ouvertRes(r) })),
       monHistorique: db.historique
         .filter((r) => r.membreId === m.id)
         .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) }))
@@ -271,7 +275,7 @@ const server = http.createServer(async (req, res) => {
     const r = db.reservations.find((x) => x.id === b.id && x.membreId === membre.id);
     if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
     if (r.statut !== "confirmee") return envoyer(res, 400, { erreur: "Réservation déjà traitée" });
-    if (!ouvert(r.special ? "Mardi" : r.jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
+    if (!ouvertRes(r)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
     // recrediter le membre du montant preleve si la commande annulee n'a pas encore ete reglee
     const m = db.membres.find((x) => x.id === r.membreId);
     if ((r.debite || r.payeParCredit) && !r.reglee && m) {
@@ -294,7 +298,7 @@ const server = http.createServer(async (req, res) => {
     if (!r) return envoyer(res, 404, { erreur: "Réservation inconnue" });
     if (r.statut !== "confirmee") return envoyer(res, 400, { erreur: "Réservation déjà traitée" });
     const jour = r.special ? "Mardi" : r.jour;
-    if (!ouvert(jour)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
+    if (!ouvertRes(r)) return envoyer(res, 409, { erreur: "Délai dépassé pour ce jour" });
     const qte = Math.max(1, Math.min(5, Number(b.qte) || 1));
     if (r.special) {
       const base = baseSpeciale(r.painId);
