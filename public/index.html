@@ -105,6 +105,16 @@
   #mesRes button[disabled] { opacity: 0.45; cursor: not-allowed; }
   #mesRes .titre-date { border-bottom: 2px solid var(--marron-clair); margin-top: 14px; font-size: 0.95rem; }
   #mesRes .titre-date b { color: var(--marron); }
+  #mesResTotal { margin-top: 18px; }
+  .recap { background: var(--beige-fonce); border-radius: 14px; padding: 16px 18px; }
+  .recap-entete { font-weight: bold; color: var(--marron); margin-bottom: 10px; font-size: 1rem; }
+  .recap-date { background: var(--beige); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .recap-titre { font-weight: bold; color: var(--marron); margin-bottom: 6px; }
+  .recap-ligne { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 0.9rem; }
+  .recap-soustotal { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 6px; }
+  .recap-solde { border-top: 1px solid var(--bordure); margin-top: 4px; padding-top: 8px; }
+  .recap-total { font-size: 1rem; border-top: 2px solid var(--marron-clair); margin-top: 2px; padding-top: 8px; }
+  .recap-total b { color: var(--marron); }
   @media (max-width: 640px) {
     .cercle { width: 22px; height: 22px; font-size: 0.95rem; }
     .qte button { width: 22px; height: 22px; font-size: 0.9rem; }
@@ -178,6 +188,7 @@
     <div class="contenu-perso actif" id="perso-commandes">
       <p class="sous-titre" style="margin-top:14px">Vous pouvez ajuster ou annuler vos commandes tant que le délai est ouvert.</p>
       <ul id="mesRes" style="list-style:none;"></ul>
+      <div id="mesResTotal"></div>
     </div>
     <div class="contenu-perso" id="perso-historique">
       <div id="credit"></div>
@@ -471,10 +482,42 @@ $("envoyerDemande").onclick = async () => {
   await rafraichir();
 };
 
+function euroTxt(n) { return n.toFixed(2).replace(".", ",") + " €"; }
+
+function recapMesRes(groupes) {
+  const boite = $("mesResTotal");
+  if (!boite) return;
+  let total = 0;
+  let lignesDates = "";
+  for (const d of Object.keys(groupes).sort()) {
+    const r0 = groupes[d][0];
+    let sousTotal = 0;
+    const lignes = groupes[d].map((r) => {
+      const p = painInfo(r.painId);
+      const parent = p && p.parent ? donnees.pains.find((x) => x.id === p.parent) : null;
+      const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
+      const pu = p ? p.prix : 0;
+      sousTotal += pu * r.qte;
+      return `<div class="recap-ligne"><span>${nomRes} · × ${r.qte}</span><span>${r.qte} × ${euroTxt(pu)} = <b>${euroTxt(pu * r.qte)}</b></span></div>`;
+    }).join("");
+    total += sousTotal;
+    lignesDates += `<div class="recap-date"><div class="recap-titre">${r0.special ? "Spécial du mois" : r0.jour}, ${dateTxt(d)}</div>${lignes}<div class="recap-ligne recap-soustotal"><span>Total ${r0.special ? "Spécial du mois" : r0.jour}</span><b>${euroTxt(sousTotal)}</b></div></div>`;
+  }
+  const solde = (donnees.credit || 0) + total;
+  const du = Math.max(0, total - solde);
+  boite.innerHTML = `<div class="recap">
+    <div class="recap-entete">Récapitulatif</div>
+    ${lignesDates}
+    <div class="recap-ligne recap-solde"><span>Solde des commandes antérieures${solde >= 0 ? " (crédit)" : ""}</span><b>${solde >= 0 ? "+" : "−"}${euroTxt(Math.abs(solde))}</b></div>
+    <div class="recap-ligne recap-total"><span>Total dû</span><b>${euroTxt(du)}</b></div>
+  </div>`;
+}
+
 async function majMesRes() {
   const ul = $("mesRes");
   if (!donnees.mesReservations || !donnees.mesReservations.length) {
     ul.innerHTML = `<li style="border:none;opacity:0.6;font-style:italic">Aucune réservation en cours.</li>`;
+    recapMesRes({});
     return;
   }
   ul.innerHTML = "";
@@ -504,6 +547,7 @@ async function majMesRes() {
     ul.appendChild(li);
     }
   }
+  recapMesRes(groupes);
   ul.querySelectorAll("[data-r]").forEach((b) => b.onclick = async () => {
     const id = b.dataset.id;
     if (b.dataset.r === "annuler") {
