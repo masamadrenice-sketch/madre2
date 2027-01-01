@@ -652,7 +652,7 @@ function majFleches() {
 function trierHist(liste) {
   const cle = triHist.cle, sens = triHist.sens;
   const val = (r) => {
-    if (cle === "date") return String(r.date);
+    if (cle === "date") return String(r.dateLivraison || r.date);
     if (cle === "prenom") return (r.prenom || r.nom || "").toLowerCase();
     return painNom(r.painId).toLowerCase();
   };
@@ -681,7 +681,7 @@ function afficherHist() {
   };
   let vues;
   if (triHist.cle === "date") {
-    vues = groupes(donnees.historique, (r) => String(r.date)).map((g) => ({
+    vues = groupes(donnees.historique, (r) => String(r.dateLivraison || r.date)).map((g) => ({
       titre: dateTxt(g.titre), lignes: g.lignes,
       sous: groupes(g.lignes, refTxt),
     }));
@@ -724,7 +724,7 @@ function afficherHist() {
 
 function ligneHist(r) {
   $("histBody").insertAdjacentHTML("beforeend",
-    `<tr><td>${dateTxt(r.date)}</td><td>${r.prenom || r.nom || "—"}</td>
+    `<tr><td>${dateTxt(r.dateLivraison || r.date)}</td><td>${r.prenom || r.nom || "—"}</td>
       <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
       <td>${prixTxt(prixRes(r))}</td>
       <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
