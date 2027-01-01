@@ -277,7 +277,7 @@ const server = http.createServer(async (req, res) => {
       monHistorique: db.historique
         .filter((r) => r.membreId === m.id)
         .map((r) => ({ ...r, dateLivraison: livraisonHist(r) }))
-        .sort((a, b) => (a.date < b.date ? 1 : -1)),
+        .sort((a, b) => ((a.dateLivraison || a.date) < (b.dateLivraison || b.date) ? 1 : -1)),
       credit: Number(m.credit) || 0,
       mesDemandes: db.demandes.filter((d) => d.membreId === m.id),
     });
