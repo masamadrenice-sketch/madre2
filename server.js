@@ -405,13 +405,11 @@ const server = http.createServer(async (req, res) => {
       for (const j of JOURS) {
         programme[j] = (db.programme[j] || []).map((c, i) => ({ ...c, reserves: reserves(j, i), restants: restants(j, i), ouvert: ouvert(j) }));
       }
-      const limite14 = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
       // jours deja passes de la semaine en cours : visibles dans l'historique sans attendre la fin de semaine
       const passees = db.reservations.filter((r) => {
         const d = r.dateLivraison || (db.semaine && (r.special ? db.semaine.Mardi : db.semaine[r.jour]));
         return d && diffJours(d) < 0;
-      });
-      return envoyer(res, 200, {
+      });      return envoyer(res, 200, {
         pains: db.pains, jours: JOURS, programme, dates: db.semaine,
         ouverts: JOURS.reduce((o, j) => (o[j] = ouvert(j), o), {}),
         reservations: db.reservations.map((r) => ({ reglee: false, payeParCredit: false, ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) })),
@@ -420,7 +418,9 @@ const server = http.createServer(async (req, res) => {
           .sort((a, b) => (a.mois < b.mois ? -1 : a.mois > b.mois ? 1 : 0)),
         membres: db.membres,
         demandes: db.demandes,
-        historique: [...db.historique, ...passees].filter((r) => r.date >= limite14).map((r) => ({ reglee: false, payeParCredit: false, ...r })),
+        historique: [...db.historique, ...passees]
+          .map((r) => ({ reglee: false, payeParCredit: false, ...r, dateLivraison: r.dateLivraison || (db.semaine && (r.special ? db.semaine.Mardi : db.semaine[r.jour])) || r.date }))
+          .sort((a, b) => ((a.dateLivraison || a.date) < (b.dateLivraison || b.date) ? 1 : -1)),
       });
     }
 
