@@ -460,9 +460,11 @@ function majHistorique() {
   ul.innerHTML = "";
   for (const r of donnees.monHistorique) {
     const p = painInfo(r.painId);
+    const parent = p && p.parent ? donnees.pains.find((x) => x.id === p.parent) : null;
+    const nomRes = p ? (parent ? parent.nom + " — " + p.nom + (p.poids ? " — " + p.poids + " g" : "") : nomComplet(p)) : "";
     const li = document.createElement("li");
     li.className = "ligne-hist";
-    li.innerHTML = `<span><b>${p ? nomComplet(p) : ""}</b> × ${r.qte} — ${r.special ? "Spécial du mois" : r.jour + ", " + dateTxt(r.dateLivraison || donnees.dates[r.jour])}</span>
+    li.innerHTML = `<span><b>${nomRes}</b> — ${p ? prixTxt(p) : ""} × ${r.qte} — ${r.special ? "Spécial du mois, " : ""}${dateTxt(r.dateLivraison || donnees.dates[r.jour])}</span>
       <span class="${r.reglee ? "reglee" : "non-reglee"}">${r.reglee ? (r.payeParCredit ? "Réglée (crédit)" : "Réglée") : "À régler"}</span>`;
     ul.appendChild(li);
   }
