@@ -70,20 +70,11 @@ function charger() {
   if (!db.semaine) db.semaine = semaineEnCours();
   // Migration : reprendre les commandes de l'historique dont le jour de livraison n'est pas encore passe
   if (Array.isArray(db.historique) && db.historique.length) {
-    const ecarts = { Mardi: 0, Jeudi: 2, Samedi: 4 };
-    const nomsJ = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
     const repris = [];
     db.historique = db.historique.filter((r) => {
-      if (!r || !r.jour || !r.date || r.dateLivraison) return true;
-      let v = {};
-      try {
-        const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(r.date));
-        for (const p of parts) v[p.type] = p.value;
-      } catch (e) { return true; }
-      const js = nomsJ[v.weekday] ?? 0;
-      const mardi = Date.UTC(Number(v.year), Number(v.month) - 1, Number(v.day) - ((js - 2 + 7) % 7));
-      const dateStr = new Date(mardi + (ecarts[r.special ? "Mardi" : r.jour] || 0) * 86400000).toISOString().slice(0, 10);
-      if (diffJours(dateStr) < 0) return true;
+      if (!r || r.dateLivraison) return true;
+      const dateStr = livraisonDerivee(r);
+      if (!dateStr || diffJours(dateStr) < 0) return true;
       r.dateLivraison = dateStr;
       repris.push(r);
       return false;
@@ -203,22 +194,34 @@ function diffJours(dateStr) {
   const cible = Date.UTC(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)));
   return Math.round((cible - auj) / 86400000);
 }
-function livraisonHist(r) {
-  if (r.dateLivraison) return r.dateLivraison;
-  // reconstituer la date de livraison a partir de la semaine de commande (pas la semaine en cours)
-  if (r.jour && r.date) {
-    const ecarts = { Mardi: 0, Jeudi: 2, Samedi: 4 };
+function livraisonDerivee(r) {
+  // date de livraison reconstituee : prochaine occurrence du jour de livraison a partir de la date de commande
+  // (coherente avec les delais : une commande creee lundi pour jeudi vise le jeudi suivant)
+  if (!r.jour || !r.date) return null;
+  const cibles = { Mardi: 2, Jeudi: 4, Samedi: 6 };
+  const cible = cibles[r.special ? "Mardi" : r.jour];
+  if (cible === undefined) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(r.date));
+    const v = {};
+    for (const p of parts) v[p.type] = p.value;
     const nomsJ = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-    try {
-      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(r.date));
-      const v = {};
-      for (const p of parts) v[p.type] = p.value;
-      const js = nomsJ[v.weekday] ?? 0;
-      const mardi = Date.UTC(Number(v.year), Number(v.month) - 1, Number(v.day) - ((js - 2 + 7) % 7));
-      const dateStr = new Date(mardi + (ecarts[r.special ? "Mardi" : r.jour] || 0) * 86400000).toISOString().slice(0, 10);
-      if (diffJours(dateStr) < 0) return dateStr;
-    } catch (e) {}
+    const js = nomsJ[v.weekday] ?? 0;
+    const delta = (cible - js + 7) % 7;
+    return new Date(Date.UTC(Number(v.year), Number(v.month) - 1, Number(v.day) + delta)).toISOString().slice(0, 10);
+  } catch (e) {
+    return null;
   }
+}
+function livraisonHist(r) {
+  const derivee = livraisonDerivee(r);
+  if (r.dateLivraison) {
+    // date stockee dans le passe mais incoherente avec la semaine de commande (semaine pointee trop ancienne) :
+    // on fait confiance a la date reconstruite
+    if (derivee && diffJours(r.dateLivraison) < 0 && derivee > r.dateLivraison) return derivee;
+    return r.dateLivraison;
+  }
+  if (derivee && diffJours(derivee) < 0) return derivee;
   return (r.date || "").slice(0, 10) || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]);
 }
 function ouvertDate(dateStr) {
@@ -373,6 +376,7 @@ const server = http.createServer(async (req, res) => {
           id: crypto.randomUUID(), nom: membre.nom, prenom, membreId: membre.id,
           jour: "Mardi", special: true, painId: pid,
           qte, statut: "confirmee", date: new Date().toISOString(),
+          dateLivraison: livraisonDerivee({ jour: "Mardi", date: new Date().toISOString() }),
         });
       } else {
         if (!db.programme[item.jour] || !(db.programme[item.jour] || [])[item.creneauIdx])
@@ -390,6 +394,7 @@ const server = http.createServer(async (req, res) => {
           id: crypto.randomUUID(), nom: membre.nom, prenom, membreId: membre.id,
           jour: item.jour, creneauIdx: item.creneauIdx, painId: pid,
           qte, statut: "confirmee", date: new Date().toISOString(),
+          dateLivraison: livraisonDerivee({ jour: item.jour, date: new Date().toISOString() }),
         });
       }
     }
@@ -631,7 +636,7 @@ const server = http.createServer(async (req, res) => {
         id: crypto.randomUUID(), nom: m.nom, prenom: m.nom, membreId: m.id,
         jour, painId: p.id, qte,
         statut: "confirmee", date: new Date().toISOString(),
-        dateLivraison: db.semaine && db.semaine[jour], debite: true,
+        dateLivraison: livraisonDerivee({ jour, date: new Date().toISOString() }) || (db.semaine && db.semaine[jour]), debite: true,
       };
       const montant = Math.round(((Number(p.prix) || 0) * qte) * 100) / 100;
       m.credit = Math.round(((Number(m.credit) || 0) - montant) * 100) / 100;
