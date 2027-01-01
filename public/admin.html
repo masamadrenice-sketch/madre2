@@ -169,8 +169,6 @@
     </div>
 
     <div class="contenu-onglet" id="ong-historique">
-    <h2>Historique (2 dernières semaines)</h2>
-    <p class="sous-titre">Cliquez sur Date, Prénom ou Référence pour consulter les totaux.</p>
     <table><thead><tr>
       <th data-tri="date">Date <span id="fl-date"></span></th>
       <th data-tri="prenom">Prénom <span id="fl-prenom"></span></th>
@@ -720,6 +718,10 @@ function afficherHist() {
     await api("/api/admin/reservation-reglee", { id: b.dataset.hreglee, reglee: !r.reglee });
     charger();
   });
+  t.querySelectorAll("[data-hretiree]").forEach((b) => b.onclick = async () => {
+    await api("/api/admin/reservation-statut", { id: b.dataset.hretiree, statut: "retiree" });
+    charger();
+  });
 }
 
 function ligneHist(r) {
@@ -727,7 +729,7 @@ function ligneHist(r) {
     `<tr><td>${dateTxt(r.dateLivraison || r.date)}</td><td>${r.prenom || r.nom || "—"}</td>
       <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
       <td>${prixTxt(prixRes(r))}</td>
-      <td><span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span></td>
+      <td>${r.statut === "confirmee" ? `<button class="btn mini" data-hretiree="${r.id}">Livré</button>` : `<span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span>`}</td>
       <td><button class="btn mini${r.reglee ? " reglee" : ""}" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
 }
 
