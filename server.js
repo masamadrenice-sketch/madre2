@@ -203,6 +203,24 @@ function diffJours(dateStr) {
   const cible = Date.UTC(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)));
   return Math.round((cible - auj) / 86400000);
 }
+function livraisonHist(r) {
+  if (r.dateLivraison) return r.dateLivraison;
+  // reconstituer la date de livraison a partir de la semaine de commande (pas la semaine en cours)
+  if (r.jour && r.date) {
+    const ecarts = { Mardi: 0, Jeudi: 2, Samedi: 4 };
+    const nomsJ = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(r.date));
+      const v = {};
+      for (const p of parts) v[p.type] = p.value;
+      const js = nomsJ[v.weekday] ?? 0;
+      const mardi = Date.UTC(Number(v.year), Number(v.month) - 1, Number(v.day) - ((js - 2 + 7) % 7));
+      const dateStr = new Date(mardi + (ecarts[r.special ? "Mardi" : r.jour] || 0) * 86400000).toISOString().slice(0, 10);
+      if (diffJours(dateStr) < 0) return dateStr;
+    } catch (e) {}
+  }
+  return (r.date || "").slice(0, 10) || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]);
+}
 function ouvertDate(dateStr) {
   const d = diffJours(dateStr);
   if (d > 2) return true;
@@ -258,7 +276,7 @@ const server = http.createServer(async (req, res) => {
         .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]), annulable: ouvertRes(r) })),
       monHistorique: db.historique
         .filter((r) => r.membreId === m.id)
-        .map((r) => ({ ...r, dateLivraison: r.dateLivraison || (db.semaine && db.semaine[r.special ? "Mardi" : r.jour]) }))
+        .map((r) => ({ ...r, dateLivraison: livraisonHist(r) }))
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
       credit: Number(m.credit) || 0,
       mesDemandes: db.demandes.filter((d) => d.membreId === m.id),
@@ -419,7 +437,7 @@ const server = http.createServer(async (req, res) => {
         membres: db.membres,
         demandes: db.demandes,
         historique: [...db.historique, ...passees]
-          .map((r) => ({ reglee: false, payeParCredit: false, ...r, dateLivraison: r.dateLivraison || (db.semaine && (r.special ? db.semaine.Mardi : db.semaine[r.jour])) || r.date }))
+          .map((r) => ({ reglee: false, payeParCredit: false, ...r, dateLivraison: livraisonHist(r) }))
           .sort((a, b) => ((a.dateLivraison || a.date) < (b.dateLivraison || b.date) ? 1 : -1)),
       });
     }
