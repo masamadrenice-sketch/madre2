@@ -169,6 +169,20 @@
     </div>
 
     <div class="contenu-onglet" id="ong-historique">
+    <div class="ligne" style="align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <b>Exporter</b>
+      <select id="expPeriode">
+        <option value="semaine">Dernière semaine</option>
+        <option value="mois">Dernier mois</option>
+        <option value="annee" selected>Dernière année</option>
+        <option value="perso">Dates personnalisées</option>
+      </select>
+      <input type="date" id="expDebut" style="display:none">
+      <input type="date" id="expFin" style="display:none">
+      <button id="expExcel" class="btn small">Excel</button>
+      <button id="expPdf" class="btn small">PDF</button>
+      <span id="expInfo" style="font-size:0.8rem;color:var(--marron-clair)"></span>
+    </div>
     <table><thead><tr>
       <th data-tri="date">Date <span id="fl-date"></span></th>
       <th data-tri="prenom">Prénom <span id="fl-prenom"></span></th>
@@ -685,7 +699,7 @@ function afficherHist() {
     }));
   } else if (triHist.cle === "prenom") {
     vues = groupes(donnees.historique, client).map((g) => ({
-      titre: g.titre, lignes: [...g.lignes].sort((a, b) => refTxt(a).localeCompare(refTxt(b), "fr")),
+      titre: g.titre, lignes: [...g.lignes].sort((a, b) => String(a.dateLivraison || a.date).localeCompare(String(b.dateLivraison || b.date))),
       sous: null,
     }));
   } else {
@@ -694,6 +708,7 @@ function afficherHist() {
       sous: groupes(g.lignes, client),
     }));
   }
+  const omit = triHist.cle; // colonne du regroupement : montrée une seule fois dans l'entête
   let totQ = 0, totMt = 0;
   for (const v of vues) {
     const g = totaux(v.lignes);
@@ -705,10 +720,10 @@ function afficherHist() {
         const st = totaux(s.lignes);
         t.insertAdjacentHTML("beforeend",
           `<tr class="sous-var"><td colspan="7">↳ ${s.titre} — ${st.q} unité${st.q > 1 ? "s" : ""} — ${prixTxt(st.mt)}</td></tr>`);
-        for (const r of s.lignes) ligneHist(r);
+        for (const r of s.lignes) ligneHist(r, omit);
       }
     } else {
-      for (const r of v.lignes) ligneHist(r);
+      for (const r of v.lignes) ligneHist(r, omit);
     }
   }
   t.insertAdjacentHTML("beforeend",
@@ -724,14 +739,91 @@ function afficherHist() {
   });
 }
 
-function ligneHist(r) {
+function ligneHist(r, omit) {
   $("histBody").insertAdjacentHTML("beforeend",
-    `<tr><td>${dateTxt(r.dateLivraison || r.date)}</td><td>${r.prenom || r.nom || "—"}</td>
-      <td>${r.special ? "Spécial : " : ""}${nomPainComplet(r.painId)}</td><td>${r.qte}</td>
+    `<tr><td>${omit === "date" ? "" : dateTxt(r.dateLivraison || r.date)}</td><td>${omit === "prenom" ? "" : r.prenom || r.nom || "—"}</td>
+      <td>${omit === "ref" ? "" : (r.special ? "Spécial : " : "") + nomPainComplet(r.painId)}</td><td>${r.qte}</td>
       <td>${prixTxt(prixRes(r))}</td>
       <td>${r.statut === "confirmee" ? `<button class="btn mini" data-hretiree="${r.id}">Livré</button>` : `<span class="badge ${r.statut}">${STATUTS[r.statut] || r.statut}</span>`}</td>
       <td><button class="btn mini${r.reglee ? " reglee" : ""}" data-hreglee="${r.id}">${r.reglee ? "Réglée" : "Marquer réglée"}${r.payeParCredit ? " (crédit)" : ""}</button></td>`);
 }
+
+/* ==== Export historique (Excel / PDF) ==== */
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function expBornes() {
+  const p = $("expPeriode").value;
+  const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const auj = new Date();
+  if (p === "perso") {
+    const debut = $("expDebut").value, fin = $("expFin").value;
+    if (!debut || !fin) { $("expInfo").textContent = "Indiquez les deux dates."; return null; }
+    if (debut > fin) { $("expInfo").textContent = "La date de début doit précéder la fin."; return null; }
+    return { debut, fin };
+  }
+  const d = new Date(auj);
+  if (p === "semaine") d.setDate(d.getDate() - 7);
+  else if (p === "mois") d.setMonth(d.getMonth() - 1);
+  else d.setFullYear(d.getFullYear() - 1);
+  return { debut: iso(d), fin: iso(auj) };
+}
+
+function expLignes() {
+  const b = expBornes();
+  if (!b) return null;
+  const ls = donnees.historique.filter((r) => {
+    const d = String(r.dateLivraison || r.date);
+    return d >= b.debut && d <= b.fin;
+  });
+  ls.sort((a, c) => String(a.dateLivraison || a.date).localeCompare(String(c.dateLivraison || c.date)));
+  return { ls, bornes: b };
+}
+
+function expTable() {
+  const x = expLignes();
+  if (!x) { $("expInfo").textContent = "Vérifiez les dates."; return null; }
+  $("expInfo").textContent = `${x.ls.length} commande${x.ls.length > 1 ? "s" : ""} — du ${dateTxt(x.bornes.debut)} au ${dateTxt(x.bornes.fin)}`;
+  if (!x.ls.length) return null;
+  const lignes = x.ls.map((r) => `<tr><td>${dateTxt(r.dateLivraison || r.date)}</td><td>${esc(r.prenom || r.nom || "")}</td><td>${esc((r.special ? "Spécial : " : "") + nomPainComplet(r.painId))}</td><td>${r.qte}</td><td>${euro(prixRes(r))}</td><td>${STATUTS[r.statut] || r.statut}</td><td>${r.reglee ? "Réglée" : "Non réglée"}${r.payeParCredit ? " (crédit)" : ""}</td></tr>`).join("");
+  const totQ = x.ls.reduce((s, r) => s + r.qte, 0);
+  const totMt = x.ls.reduce((s, r) => Math.round((s + prixRes(r)) * 100) / 100, 0);
+  return `<table border="1" cellspacing="0" cellpadding="4"><thead><tr><th>Date</th><th>Prénom</th><th>Référence</th><th>Qté</th><th>Prix (€)</th><th>Statut</th><th>Règlement</th></tr></thead>
+    <tbody>${lignes}<tr><td colspan="3"><b>Total</b></td><td><b>${totQ}</b></td><td><b>${euro(totMt)}</b></td><td></td><td></td></tr></tbody></table>`;
+}
+
+$("expPeriode").onchange = () => {
+  const perso = $("expPeriode").value === "perso";
+  $("expDebut").style.display = perso ? "" : "none";
+  $("expFin").style.display = perso ? "" : "none";
+  $("expInfo").textContent = "";
+};
+
+$("expExcel").onclick = () => {
+  const html = expTable();
+  if (!html) return;
+  const doc = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><h3>Historique MASA MÈRE</h3>${html}</body></html>`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + doc], { type: "application/vnd.ms-excel" }));
+  a.download = "historique-madre.xls";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+$("expPdf").onclick = () => {
+  const html = expTable();
+  if (!html) return;
+  const w = window.open("", "_blank");
+  if (!w) { $("expInfo").textContent = "Popup bloquée : autorisez les popups puis réessayez."; return; }
+  w.document.write(`<html><head><title>Historique MASA MÈRE</title><meta charset="utf-8"><style>
+    body { font-family: Georgia, serif; margin: 24px; }
+    h3 { margin-bottom: 4px; }
+    p { color: #555; margin-top: 0; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #999; padding: 4px 8px; font-size: 13px; text-align: left; }
+    th { background: #eee; }
+  </style></head><body><h3>Historique MASA MÈRE</h3>${html}<script>window.onload = () => setTimeout(() => window.print(), 200);<\/script></body></html>`);
+  w.document.close();
+};
 
 document.querySelectorAll("[data-tri]").forEach((th) => th.onclick = () => {
   const k = th.dataset.tri;
